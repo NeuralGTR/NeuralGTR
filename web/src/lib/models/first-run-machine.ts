@@ -30,4 +30,3 @@ export function firstRunTransition(s: FirstRunState, e: FirstRunEvent): FirstRun
 }
 
 export const firstRunBusy = (s: FirstRunState) => s.status === "working";
-export const firstRunError = (s: FirstRunState) => (s.status === "failed" ? s.error : null);

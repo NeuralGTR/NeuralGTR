@@ -1,6 +1,6 @@
 /**
  * The coding tools `ngtr launch` can start on this computer's local models (docs/product/local-models.md#starting-a-coding-tool-on-your-local-models),
- * as `ngtr` and the desktop app's **Use your models in other apps** (components/chat/launch-tools-card.tsx) list them.
+ * as `ngtr` and the desktop app's **Use your models in other apps** (app/crates/ngtr-app/src/local_api_settings.rs) list them.
  * What each is, in words, is `localModels.launchTools.about`; how each is started is desktop/cli/launch-tools.ts.
  */
 

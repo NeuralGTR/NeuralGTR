@@ -1,5 +1,5 @@
-//! A local model of the user's own, made on one that is here (`web/src/components/chat/local-custom-editor.tsx`), and
-//! trying a model that decides (`TryDecide` in `local-model-try.tsx`).
+//! A local model of the user's own, made on one that is here, and
+//! trying a model that decides.
 
 use std::collections::HashMap;
 

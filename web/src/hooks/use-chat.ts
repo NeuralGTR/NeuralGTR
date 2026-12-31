@@ -1383,7 +1383,6 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
     if (busy || !active) return;
     const next = queue.find((q) => q.convId === active.id);
     if (!next) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the reply ending is the point
     setQueue((q) => q.filter((x) => x.id !== next.id));
     void deliverRef.current(next.text, next.attachments);
   }, [busy, active, queue]);

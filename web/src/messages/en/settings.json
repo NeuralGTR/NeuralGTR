@@ -36,7 +36,6 @@
     "aShortSoundWhen": "A short sound when a session needs your answer or finishes its turn, while you're looking at another window or tab.",
     "notificationWhenCodeNeeds": "Notification when Code needs you",
     "aSystemNotificationWhen": "A system notification when a session needs your answer or finishes its turn, while you're looking elsewhere. Clicking it brings the app back.",
-    "aSystemNotificationWhen2": "A system notification when a session needs your answer or finishes. This page needs HTTPS for notifications; the sound still works.",
     "permissionRules": "Permission rules",
     "yourOwnAllowAnd": "Your own allow and deny rules for every project. They come after a project's rules (Inspector → Permission rules) and before your organization's; the last rule that matches a call decides it. Allow skips the question, except for commits, merges and computer access; deny refuses the call in every mode.",
     "subagents": "Subagents",
@@ -926,7 +925,6 @@
   "browser": {
     "intro": "Sign-ins, history and settings stay on this computer until you clear them.",
     "loading": "Loading…",
-    "cantLoad": "The browser’s settings couldn’t be loaded: {error}",
     "working": "Working…",
     "cancel": "Cancel",
     "remove": "Remove",

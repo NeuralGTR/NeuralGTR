@@ -36,7 +36,6 @@
     "aShortSoundWhen": "Un son bref quand une session attend votre réponse ou termine son tour, pendant que vous regardez une autre fenêtre ou un autre onglet.",
     "notificationWhenCodeNeeds": "Notification quand Code a besoin de vous",
     "aSystemNotificationWhen": "Une notification système quand une session attend votre réponse ou termine son tour, pendant que vous regardez ailleurs. Cliquer dessus ramène l’application.",
-    "aSystemNotificationWhen2": "Une notification système quand une session attend votre réponse ou termine. Cette page a besoin de HTTPS pour les notifications ; le son fonctionne toujours.",
     "permissionRules": "Règles d’autorisation",
     "yourOwnAllowAnd": "Vos propres règles d’autorisation et de refus pour tous les projets. Elles passent après les règles d’un projet (Inspecteur → Règles d’autorisation) et avant celles de votre organisation ; la dernière règle qui correspond à un appel décide. Autoriser saute la question, sauf pour les commits, les fusions et l’accès à l’ordinateur ; refuser rejette l’appel dans tous les modes.",
     "subagents": "Sous-agents",
@@ -926,7 +925,6 @@
   "browser": {
     "intro": "Les connexions, l’historique et les réglages restent sur cet ordinateur jusqu’à ce que vous les effaciez.",
     "loading": "Chargement…",
-    "cantLoad": "Impossible de charger les réglages du navigateur : {error}",
     "working": "Un instant…",
     "cancel": "Annuler",
     "remove": "Retirer",

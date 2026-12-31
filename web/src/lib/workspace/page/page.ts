@@ -52,7 +52,7 @@ export function becomePage(o: PageOptions): { close(): void } {
     removeEventListener: visible.removeEventListener.bind(visible),
     querySelector: () => null,
     querySelectorAll: () => [],
-    documentElement: { hasAttribute: (name: string) => name === "data-desktop", dataset: {}, lang: o.languages[0] },
+    documentElement: { dataset: {}, lang: o.languages[0] },
     get cookie() {
       return [...cookies].map(([k, v]) => `${k}=${v}`).join("; ");
     },

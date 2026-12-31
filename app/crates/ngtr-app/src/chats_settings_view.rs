@@ -1475,7 +1475,7 @@ impl Page<'_> {
         row.child(yes).child(self.button("settings.memory.cancel", Setting::Sure(false)))
     }
 
-    /// `keep-awake-row.tsx`: there once the main process said how it is.
+    /// Keeping the computer awake: there once the main process said how it is.
     fn keep_awake(&self) -> Option<El<Msg>> {
         const MODES: [&str; 3] = ["working", "display", "off"];
         let mode = self.setup().awake.as_deref()?;

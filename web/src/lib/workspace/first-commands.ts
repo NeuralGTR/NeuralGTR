@@ -17,9 +17,9 @@ export type First = ReturnType<typeof useWelcome> & ReturnType<typeof useFirstRu
 
 const shown = (pick: FirstRun) => ({ kind: pick.kind, name: pick.name, ...(pick.kind === "get" ? { size: pick.size } : {}) });
 
-export function welcomeView({ open, pick, run }: First): WelcomeView | null {
+export function welcomeView({ open, pick, missing, run }: First): WelcomeView | null {
   if (!open) return null;
-  return { pick: pick && shown(pick), working: run.status === "working", error: run.status === "failed" ? run.error : null };
+  return { pick: pick && shown(pick), missing, working: run.status === "working", error: run.status === "failed" ? run.error : null };
 }
 
 /** The tips of this start of the app. */

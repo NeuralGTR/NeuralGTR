@@ -9,7 +9,6 @@ import { LinkIcon, UsersIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
 import { useAccount } from "@/hooks/use-account";
 import { useAccountFeatures } from "@/hooks/use-account-features";
-import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { shareSession } from "@/lib/agent/session-share";
 import { codeShareApi, shareUrl } from "@/lib/sharing/client";
@@ -34,22 +33,10 @@ const withTimeout = <T,>(p: Promise<T>, message: string) =>
 export function CodeShareDialog({ open, onClose, session, roots }: { open: boolean; onClose: () => void; session: CodeSession; roots: readonly string[] }) {
   const t = useTranslations("share.codeShare");
   const account = useAccount();
-  const desktop = useDesktopAccount();
   const features = useAccountFeatures(account.info, account.refresh);
-  const desktopAccount = desktop.account;
 
   let body: ReactNode;
-  if (desktopAccount && desktopAccount.status !== "signed-in")
-    body = (
-      <Blocked icon={<UsersIcon size={20} />} text={desktopAccount.status === "waiting" ? t("waitingForSignIn") : t("signInToShare")}>
-        {desktopAccount.status === "signed-out" && (
-          <button type="button" onClick={() => void desktop.signIn()} className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground">
-            {t("signIn")}
-          </button>
-        )}
-      </Blocked>
-    );
-  else if (features.off("sharing")) body = <Blocked icon={<UsersIcon size={20} />} text={t("sharingOff")} />;
+  if (features.off("sharing")) body = <Blocked icon={<UsersIcon size={20} />} text={t("sharingOff")} />;
   else if (!account.info) body = <p className="py-6 text-center text-sm text-muted">{t("loading")}</p>;
   else if (account.info.mode === "off") body = <Blocked icon={<UsersIcon size={20} />} text={t("accountsOff")} />;
   else if (!account.info.user)
@@ -60,7 +47,7 @@ export function CodeShareDialog({ open, onClose, session, roots }: { open: boole
         </a>
       </Blocked>
     );
-  else body = <SharePanel session={session} roots={roots} open={open} onDone={onClose} base={desktopAccount?.server} />;
+  else body = <SharePanel session={session} roots={roots} open={open} onDone={onClose} />;
 
   return (
     <Modal open={open} onClose={onClose} title={t("title", { title: session.title })}>
@@ -69,7 +56,7 @@ export function CodeShareDialog({ open, onClose, session, roots }: { open: boole
   );
 }
 
-function SharePanel({ session, roots, open, onDone, base }: { session: CodeSession; roots: readonly string[]; open: boolean; onDone: () => void; base?: string }) {
+function SharePanel({ session, roots, open, onDone }: { session: CodeSession; roots: readonly string[]; open: boolean; onDone: () => void }) {
   const t = useTranslations("share.codeShare");
   const [state, dispatch] = useReducer(transition, initialCodeShare);
   const attempt = useRef(0);
@@ -110,7 +97,7 @@ function SharePanel({ session, roots, open, onDone, base }: { session: CodeSessi
   if (state.status === "load-failed") return <Notice>{state.error}</Notice>;
 
   const removed = share?.status === "removed";
-  const url = share?.link ? shareUrl(share.link, base) : null;
+  const url = share?.link ? shareUrl(share.link) : null;
   return (
     <>
       <p className="text-sm leading-6 text-muted">{t("intro")}</p>

@@ -1,5 +1,5 @@
-//! **Try it** for a model that speaks or listens, in Settings, Models, On this computer (`TrySpeak` and `TryListen` in
-//! `web/src/components/chat/local-model-try.tsx`): a sentence to hear, a recording to read, and the switch that gives the
+//! **Try it** for a model that speaks or listens, in Settings, Models, On this computer:
+//! a sentence to hear, a recording to read, and the switch that gives the
 //! model to the app's own voice features. The host has the model do it; the window records and plays.
 
 use std::path::{Path, PathBuf};

@@ -68,9 +68,9 @@ Its models show up under **Already on this computer**. To chat through the runni
 
 ## Use them in your editor or other tools
 
-Turn on **Local API for other apps** in **Settings → Models → On this computer**. Your local models then answer other programs on this computer at `http://127.0.0.1:11800/v1`, in the OpenAI or Anthropic format, with a key the app shows. Copy the block for your tool (`OPENAI_BASE_URL` and `OPENAI_API_KEY`, or `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY`) and use a model's id from **Your models** as the model name. A request loads the model it names.
+**Local API for other apps** is in **Settings → Models → On this computer**. With it on, your local models answer other programs on this computer at `http://127.0.0.1:11800/v1`, in the OpenAI or Anthropic format, with a key the app shows. Copy the block for your tool (`OPENAI_BASE_URL` and `OPENAI_API_KEY`, or `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY`) and use a model's id from **Your models** as the model name. A request loads the model it names.
 
-It is off until you turn it on, listens only on this computer, and refuses web pages unless you list them. Anyone with the key can use your models from this computer; **New key** replaces it.
+It is on from the start since version 0.8.0; before that you turn it on yourself. It listens only on this computer, and refuses web pages unless you list them. Anyone with the key can use your models from this computer; **New key** replaces it.
 
 ## Current limits
 

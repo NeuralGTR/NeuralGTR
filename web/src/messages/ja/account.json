@@ -271,8 +271,7 @@
     "https": "https://",
     "theNeuralgtrSiteWhere": "アカウントを持っている（または作成する）NeuralGTR のサイトです。",
     "back": "戻る",
-    "thisComputerSKeychain": "このコンピューターのキーチェーンが利用できないため、アプリを終了するまでサインインしたままになります。",
-    "signedInAs": "{email} としてサインインしました。"
+    "thisComputerSKeychain": "このコンピューターのキーチェーンが利用できないため、アプリを終了するまでサインインしたままになります。"
   },
   "linkDesktop": {
     "startFromTheApp": "アプリから始めてください",

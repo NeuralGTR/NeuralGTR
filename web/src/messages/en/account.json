@@ -271,8 +271,7 @@
     "https": "https://",
     "theNeuralgtrSiteWhere": "The NeuralGTR site where you have (or will make) your account.",
     "back": "Back",
-    "thisComputerSKeychain": "This computer's keychain isn't available, so you'll stay signed in until you quit the app.",
-    "signedInAs": "Signed in as {email}."
+    "thisComputerSKeychain": "This computer's keychain isn't available, so you'll stay signed in until you quit the app."
   },
   "linkDesktop": {
     "startFromTheApp": "Start from the app",

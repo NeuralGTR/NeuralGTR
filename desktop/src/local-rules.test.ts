@@ -5,6 +5,7 @@ import { mlxArgs, mlxFileOk, mlxFiles, mlxInfo, mlxSupported } from "./local-mlx
 import {
   CONTEXT_CHOICES,
   cacheSize,
+  cardOf,
   chosenContext,
   contextFor,
   draftFile,
@@ -18,6 +19,7 @@ import {
   modelIdFromName,
   needFor,
   parseNvidiaSmi,
+  parseWindowsCards,
   parseSearch,
   parseTree,
   pickQuant,
@@ -145,6 +147,13 @@ describe("hardware", () => {
     expect(parseNvidiaSmi("")).toBeNull();
     expect(parseNvidiaSmi("command not found")).toBeNull();
   });
+
+  it.each([
+    ["the one with the most memory", "Radeon RX 7600|8573157376\r\nRadeon RX 7900 XTX|25753026560\r\n", "Radeon RX 7900 XTX"],
+    ["none for a built-in one", "Intel(R) UHD Graphics 770|134217728\r\n", undefined],
+    ["none when a driver says no figure", "Card|\r\nCard|0 0 0 128\r\n", undefined],
+    ["none without an answer", "", undefined],
+  ])("reads Windows's graphics cards: %s", (_name, out, want) => expect(parseWindowsCards(out)?.name).toBe(want));
 });
 
 describe("fit", () => {
@@ -357,6 +366,28 @@ describe("suggestions", () => {
     expect(s.find((x) => x.name === "Qwen4 35B A3B")?.fit.level).toBe("too-big");
     expect(suggestions(mac64).find((x) => x.top)?.name).toBe("Qwen4 35B A3B");
     expect(suggestions({ ...pc8, memory: 1 * GiB }).some((x) => x.top)).toBe(false);
+  });
+
+  // Only this Mac's kind was tried for real; these are other computers by their figures.
+  const pc = (memory: number, vram: number | null = null, freeDisk: number | null = null): Hardware => ({ ...pc8, memory: memory * GiB, gpu: vram === null ? null : cardOf("Card", vram * GiB), freeDisk });
+  it.each<[string, Hardware, string | undefined, string?]>([
+    ["8 GB, no graphics card", pc(8), "Qwen3.5 4B", "Q4_K_M"],
+    ["6 GB, no graphics card", pc(6), "Qwen3.5 2B", "Q4_K_M"],
+    ["16 GB, no graphics card: the size that isn't slow", pc(16), "Qwen3.5 4B", "Q4_K_M"],
+    ["36 GB, no graphics card: large, and quick for its size", pc(36), "gpt-oss 20B"],
+    ["48 GB, no graphics card", pc(48), "Qwen3.6 35B A3B"],
+    ["64 GB, no graphics card", pc(64), "Qwen4 35B A3B"],
+    ["a card for games", pc(32, 12), "Qwen3.5 9B", "Q4_K_M"],
+    ["a large card", pc(64, 24), "Qwen3.8 27B"],
+    ["a card too small for any, with much memory", pc(36, 3), "gpt-oss 20B"],
+    ["a built-in card with a little memory set aside", pc(16, 0.5), "Qwen3.5 4B", "Q4_K_M"],
+    ["a nearly full disk: the best that can be stored", pc(36, null, 5 * GB), "Qwen3.5 4B", "Q4_K_M"],
+    ["a full disk", pc(36, null, 1 * GB), undefined],
+    ["too little memory", pc(2), undefined],
+  ])("tops what runs well on %s", (_name, hw, name, quant) => {
+    const top = suggestions(hw).find((x) => x.top);
+    expect(top?.name).toBe(name);
+    if (quant) expect(top?.quant).toBe(quant);
   });
 
   it("judges a served list the same way, so a newer model tops it where it fits", () => {

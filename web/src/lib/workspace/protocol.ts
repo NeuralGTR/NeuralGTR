@@ -281,6 +281,8 @@ export interface MadeView {
 export interface WelcomeView {
   /** What one click on **On this computer** gets or starts; null when nothing fits or nothing is known yet. */
   pick: { kind: "get" | "start" | "use"; name: string; size?: number } | null;
+  /** What this computer has too little of for any recommended model. */
+  missing: "memory" | "disk" | null;
   /** It is being got and started; `localDownload` says how far. */
   working: boolean;
   error: string | null;

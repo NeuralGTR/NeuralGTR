@@ -374,6 +374,9 @@ pub struct FoundModel {
     pub size: f64,
     pub app: String,
     pub engine: String,
+    /// It can chat, and isn't only for search, speech or pictures.
+    #[serde(default)]
+    pub chats: bool,
     pub fit: Fit,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maker: Option<String>,
@@ -535,7 +538,7 @@ pub enum Download {
 }
 
 impl Download {
-    /// How much of it is here, when that is known (`downloadShare`).
+    /// How much of it is here, when that is known.
     pub fn share(&self) -> Option<f64> {
         match self {
             Download::Downloading { done, total, .. } if *total > 0.0 => Some((done / total).min(1.0)),
@@ -553,6 +556,9 @@ impl Download {
 pub struct Welcome {
     /// What one click on **On this computer** gets or starts, when something fits.
     pub pick: Option<FirstPick>,
+    /// "memory" or "disk", when this computer has too little of it for any recommended model.
+    #[serde(default)]
+    pub missing: Option<String>,
     /// It is being got and started; `local_download` says how far.
     pub working: bool,
     pub error: Option<String>,

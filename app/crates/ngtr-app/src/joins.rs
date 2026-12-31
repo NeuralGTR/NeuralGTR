@@ -1,6 +1,6 @@
 //! What connects to this computer, in Settings: Code's plugins (`plugins_settings.rs`), the user's browser and paired devices
-//! (`devices_settings.rs`), Local Anywhere (`anywhere_settings.rs`), and the dialog with a pairing link
-//! (`web/src/components/chat/pair-dialog.tsx`), which the last two share. And what this app connects to: a ChatGPT plan
+//! (`devices_settings.rs`), Local Anywhere (`anywhere_settings.rs`), and the dialog with a pairing link,
+//! which the last two share. And what this app connects to: a ChatGPT plan
 //! (`plan_settings.rs`), the connections shared with other accounts (`shares_settings.rs`) and the user's other computers
 //! (`computers_settings.rs`).
 

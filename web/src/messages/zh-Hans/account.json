@@ -271,8 +271,7 @@
     "https": "https://",
     "theNeuralgtrSiteWhere": "你拥有（或将要创建）账号的 NeuralGTR 网站。",
     "back": "返回",
-    "thisComputerSKeychain": "这台电脑的钥匙串不可用，因此你会一直保持登录，直到退出应用。",
-    "signedInAs": "已登录为 {email}。"
+    "thisComputerSKeychain": "这台电脑的钥匙串不可用，因此你会一直保持登录，直到退出应用。"
   },
   "linkDesktop": {
     "startFromTheApp": "请从应用开始",

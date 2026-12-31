@@ -1,6 +1,5 @@
-//! Copying sign-ins from another browser on this computer, in Settings, Browser (`ImportSignIns` in
-//! `web/src/components/chat/browser-settings.tsx`, `web/src/lib/browser/import-machine.ts`;
-//! docs/product/code.md#importing-sign-ins). The host asks its own two questions and does the reading: only names of sites
+//! Copying sign-ins from another browser on this computer, in Settings, Browser
+//! (docs/product/code.md#importing-sign-ins). The host asks its own two questions and does the reading: only names of sites
 //! and how many cookies they have ever come here, never a cookie.
 
 use everglass::prelude::*;

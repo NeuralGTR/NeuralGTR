@@ -14,8 +14,7 @@ import { cdnUrl } from "@/lib/cdn";
 const ORT_URL = cdnUrl("npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.mjs");
 export const VAD_MODEL_URL = cdnUrl("npm/@ricky0123/vad-web@0.0.31/dist/silero_vad_v6.onnx");
 
-/** Samples per frame Silero takes at 16 kHz, and the tail of the previous frame it also sees. */
-const VAD_FRAME = 512;
+/** The tail of the previous frame that Silero also sees, in samples at 16 kHz. */
 const CONTEXT = 64;
 
 const WORKER = `

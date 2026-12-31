@@ -1,5 +1,5 @@
 //! Settings, Models, Providers: signing in with a ChatGPT plan instead of an API key
-//! (`web/src/components/chat/chatgpt-plan-settings.tsx`; docs/product/providers.md#chatgpt-plan). The main process signs in
+//! (docs/product/providers.md#chatgpt-plan). The main process signs in
 //! and keeps the tokens; none of them comes here.
 
 use everglass::prelude::*;

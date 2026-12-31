@@ -1,4 +1,4 @@
-//! Settings, Code, Plugins (`web/src/components/chat/plugins-settings.tsx`): installing one from npm or a git repository, and
+//! Settings, Code, Plugins: installing one from npm or a git repository, and
 //! the user's plugins with where each is from and what it adds. Turning one on, installing, updating and removing are asked
 //! about in the host's own dialogs. The pages a plugin has for Settings are in frames (`frames.rs`).
 

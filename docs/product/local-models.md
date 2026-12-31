@@ -29,7 +29,7 @@ a server without the app.
 ## Overview
 
 **Settings → Models → On this computer** (desktop only; the tab the desktop app opens Models on;
-`web/src/components/chat/local-models-settings.tsx`, `desktop/src/local-models.ts`, rules in `desktop/src/local-rules.ts`).
+`app/crates/ngtr-app/src/local_models_view.rs`, `desktop/src/local-models.ts`, rules in `desktop/src/local-rules.ts`).
 From top to bottom:
 
 - **This computer:** its memory, GPU (Apple silicon's shared memory, or an NVIDIA GPU from `nvidia-smi`) and free disk
@@ -47,12 +47,12 @@ From top to bottom:
   ([The models folder](#the-models-folder)).
 - **Local Anywhere** and **Local API for other apps:** these models from your other devices
   ([Local Anywhere](local-anywhere.md)) and from other programs on this computer
-  ([A local API for other apps](#a-local-api-for-other-apps)), both off until turned on.
+  ([A local API for other apps](#a-local-api-for-other-apps)), both on until turned off.
 - **Already on this computer:** models Ollama or LM Studio have here, with **Use**
   ([Models you already have](#models-you-already-have)).
 - **Recommended for this Mac / computer:** the recommended list ([The recommended list](#the-recommended-list)), each
   shown at the size this computer would get, with the memory it needs and, where we have run it, its result on our
-  scoreboard ([scoreboard.md](scoreboard.md#local-models)). Ones that fit are marked **Recommended**. **Get** downloads
+  scoreboard ([scoreboard.md](scoreboard.md#local-models)). Ones that run well here are marked **Recommended**. **Get** downloads
   it and starts it.
 - **Find a model:** a Hugging Face search for GGUF chat models, most downloaded first (`local-models:search`), and on
   Apple silicon for MLX ones ([The MLX engine](#the-mlx-engine)). Any model in these formats can be found and run,
@@ -123,10 +123,10 @@ never sends a path), **Show** opens the folder in Finder or Explorer, and **Use 
 ## Best setup for this computer
 
 Picking a model, its size and the engine to run it with is the hard part for most people, so the page does it for them
-(`setupPlan` in `web/src/lib/models/local-setup-machine.ts`, run by `web/src/hooks/use-local-setup.ts`, the card in `web/src/components/chat/local-setup-card.tsx`):
+(`setupPlan` in `web/src/lib/models/local-setup-machine.ts`, run by `web/src/hooks/use-local-setup.ts`, the card in `app/crates/ngtr-app/src/local_models_view.rs`):
 
 - **With no model to chat with yet**, the card shows the top recommendation for this computer: the highest-ranked model
-  on the list that fits its memory and GPU, at the size `pickQuant` chooses.
+  on the list that runs well here, at the size `pickQuant` chooses ([What is recommended](#what-is-recommended)).
 - **With models already here**, it shows a model only when the list has one ranked above every recommended model the
   user has, that fits and isn't downloaded (`betterPick` in `web/src/lib/models/local-catalog.ts`). Models that aren't on
   the list (found on Hugging Face, added from a file) never make it suggest anything. **Not now** hides that model for
@@ -137,13 +137,34 @@ Picking a model, its size and the engine to run it with is the hard part for mos
   model's measured speed here, or says which step stopped and why, with **Try again**. Cancelling the download from the
   download panel ends it too.
 
+### What is recommended
+
+`suggestions` in `desktop/src/local-rules.ts` marks a model as recommended when all of this holds, and the one with the highest rank is the pick of
+the setup, the first start and this card:
+
+- **It fits in memory** with room for the system ([Context and memory](#context-and-memory)): in a separate graphics card's own, or in the computer's
+  where there is no card or it is too small for every model on the list. A card with less than 3 GB of its own counts as none; that is what a
+  built-in one keeps for itself.
+- **It fits on the disk**, with 1 GB to spare. A smaller size is taken when only that one fits.
+- **It isn't slow without a graphics card.** For each word, a model reads all of itself from memory, which gives some 40 GB a second in ordinary
+  computers. So one that reads more than 4 GB a word isn't recommended there. A mixture of experts reads only a part (`reads` in the list, taken from
+  the files' headers), which makes the larger ones quick for their size.
+
+When nothing on the list passes, the first start says whether memory or disk space is missing and recommends the hosted models
+([First run](desktop.md#first-run)). The user can still get any model.
+
+The graphics card comes from `nvidia-smi`, Linux's `/sys/class/drm` (AMD), or on Windows the driver's entry in the registry (any maker). A card that
+none of them shows, such as Intel's on Linux, counts as none.
+
+Status (2026-12-31): tried for real on a Mac with 16 GB only. Other computers are tested by their figures (`local-rules.test.ts`).
+
 ### The recommended list
 
 The recommended models are a list the website serves at `/updates/desktop/local-models.json`
 (`web/src/app/updates/desktop/local-models.json/route.ts`), next to the update feed, so new models can be recommended
 without a new release. The list (`BUNDLED_CATALOG` in `web/src/lib/models/local-catalog.ts`) has, for each model: its
-Hugging Face repository, name, rank (higher is better), the sizes it comes in, the day it was added and, where measured,
-its scoreboard result. Today it holds Qwen3.5 2B, 4B and 9B, Gemma 4 12B, gpt-oss 20B, Qwen3.8 27B, Qwen3.6 35B A3B and
+Hugging Face repository, name, rank (higher is better), the sizes it comes in, what a mixture of experts reads for each word (`reads`), the day it was
+added and, where measured, its scoreboard result. Today it holds Qwen3.5 2B, 4B and 9B, Gemma 4 12B, gpt-oss 20B, Qwen3.8 27B, Qwen3.6 35B A3B and
 Qwen4 35B A3B (all Apache-2.0). To recommend a new model, add its row with a higher rank and bump `updated`.
 
 The app keeps a copy built in and checks for a newer one 30 seconds after it starts and then at most once a day
@@ -220,10 +241,10 @@ and a model the user picked still wins. The picker also offers models that aren'
 ([Model picker](web.md#model-picker)).
 
 **Running models in the header:** while a local model runs or downloads, the chat header shows **N models running**
-(`web/src/components/chat/running-models.tsx`). Its menu lists them with **Stop** and **Stop all**, the download's
+(`app/crates/ngtr-app/src/running.rs`). Its menu lists them with **Stop** and **Stop all**, the download's
 progress, and **Manage local models**, which opens this tab. Models stop when the app quits.
 
-**From your phone or another browser:** [Local Anywhere](local-anywhere.md), off by default, lets browsers you connect use
+**From your phone or another browser:** [Local Anywhere](local-anywhere.md), on by default, lets browsers you connect use
 these models. The desktop app shares its own models but can't use another computer's yet; the browser app can.
 
 ## Faster replies
@@ -288,7 +309,7 @@ and run on the bundled llama-server on every system:
 - **What a model can do is read from its files** (`jobsOf` in `desktop/src/local-jobs.ts`), never from its name: the
   header of the model and of the encoder that comes with it. A chat model whose encoder hears also answers
   transcriptions. A speech model needs its second file, so a repository without one is refused with the reason.
-- **Try it**, on the model's row (`web/src/components/chat/local-model-try.tsx`): type a sentence and hear it, in any voice
+- **Try it**, on the model's row (`app/crates/ngtr-app/src/speech_trial.rs`): type a sentence and hear it, in any voice
   the model has; record or choose a file and read it; or give a text and questions and see each answer's probability.
 - **NeuralGTR's own voice features** can use them, each by a switch under **Try it**: **Read aloud and talk with this
   voice** ([voice mode](web.md#voice-mode) and **Read aloud**), and **Use it for voice input**
@@ -371,8 +392,8 @@ only takes it off the list.
 ## A local API for other apps
 
 **Settings → Models → On this computer → Local API for other apps** (`desktop/src/local-api.ts`, rules in
-`local-api-rules.ts`, `web/src/components/chat/local-api-settings.tsx`) lets editors and coding tools on this computer use
-your local models. It is off until turned on. Then it answers at `http://127.0.0.1:11800/v1` (the port can be changed) in
+`local-api-rules.ts`, `app/crates/ngtr-app/src/local_api_settings.rs`) lets editors and coding tools on this computer use
+your local models. It is on from the first start until turned off (owner, 2026-12-31), and answers at `http://127.0.0.1:11800/v1` (the port can be changed) in
 two formats, and a request that names a model loads it, as a chat's does
 ([Loading and unloading](#loading-and-unloading)):
 
@@ -415,8 +436,8 @@ common coding tools in one step ([Starting a coding tool on your local models](#
   pages listed under **Web pages that may call it** (exact origins, no wildcards, none by default) are answered and told
   they may read the answer (CORS). Programs send no `Origin`.
 - **Only with the key.** `Authorization: Bearer <key>` or `x-api-key: <key>`, compared in constant time. The key
-  (`ngtr-local-` and 32 random bytes) is made the first time the API is turned on and kept, with the other settings, in
-  `<userData>/local-api.json` encrypted with the system keychain; without a keychain it can't be turned on. **New key**
+  (`ngtr-local-` and 32 random bytes) is made at the app's first start and kept, with the other settings, in
+  `<userData>/local-api.json` encrypted with the system keychain; without a keychain it stays off and can't be turned on. Settings that can't be read count as off. **New key**
   makes another, and the old one stops working at once. Anyone with the key can use your local models from this
   computer, as the section says.
 - **The caller's key never reaches the engine.** The API passes the body to the gateway with the gateway's own secret
@@ -519,7 +540,7 @@ it (`.github/workflows/ci.yml`, **Local models image**); it isn't published to a
 ## Starting a coding tool on your local models
 
 In the desktop app, **Settings → Models → On this computer → Use your models in other apps** lists the tools, each
-with its command to copy (`web/src/components/chat/launch-tools-card.tsx`). `ngtr launch <tool>` starts another coding
+with its command to copy (`app/crates/ngtr-app/src/local_api_settings.rs`). `ngtr launch <tool>` starts another coding
 tool on this computer with its address, key and model set to one of your local models, through [the local
 API](#a-local-api-for-other-apps) (`desktop/cli/launch.ts`; what each tool is started with is
 `desktop/cli/launch-tools.ts`, tested as one table; the list of tools is `web/src/lib/models/launch-tools.ts`, shared
@@ -618,7 +639,7 @@ llama.cpp's own tools: its converter makes a 16-bit GGUF, and `llama-quantize` r
 in the system's dialog. The numbers below show before anything is downloaded; pick a **Size**, then **Import**. The
 progress shows under it with **Stop**, and the finished model joins **Your models** like a download (removing it there
 deletes the file). The import runs in the app's main process (`desktop/src/local-models.ts`, the page's side in
-`web/src/components/chat/local-import.tsx`); the page names a repository and never a path, and a folder is only ever
+`app/crates/ngtr-app/src/local_import.rs`); the page names a repository and never a path, and a folder is only ever
 picked in the native dialog. One import runs at a time.
 
 **In a terminal:**

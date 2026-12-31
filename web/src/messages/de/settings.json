@@ -36,7 +36,6 @@
     "aShortSoundWhen": "Ein kurzer Ton, wenn eine Sitzung deine Antwort braucht oder ihren Durchgang beendet, während du ein anderes Fenster oder einen anderen Tab ansiehst.",
     "notificationWhenCodeNeeds": "Mitteilung, wenn Code dich braucht",
     "aSystemNotificationWhen": "Eine Systemmitteilung, wenn eine Sitzung deine Antwort braucht oder ihren Durchgang beendet, während du woanders hinsiehst. Ein Klick darauf holt die App zurück.",
-    "aSystemNotificationWhen2": "Eine Systemmitteilung, wenn eine Sitzung deine Antwort braucht oder fertig ist. Diese Seite braucht HTTPS für Mitteilungen; der Ton funktioniert trotzdem.",
     "permissionRules": "Berechtigungsregeln",
     "yourOwnAllowAnd": "Deine eigenen Erlauben- und Verbieten-Regeln für jedes Projekt. Sie kommen nach den Regeln eines Projekts (Inspektor → Berechtigungsregeln) und vor denen deiner Organisation; die letzte Regel, die auf einen Aufruf passt, entscheidet. Erlauben überspringt die Frage, außer bei Commits, Merges und Computerzugriff; Verbieten lehnt den Aufruf in jedem Modus ab.",
     "subagents": "Subagenten",
@@ -926,7 +925,6 @@
   "browser": {
     "intro": "Anmeldungen, Verlauf und Einstellungen bleiben auf diesem Computer, bis du sie löschst.",
     "loading": "Wird geladen…",
-    "cantLoad": "Die Browser-Einstellungen konnten nicht geladen werden: {error}",
     "working": "Einen Moment…",
     "cancel": "Abbrechen",
     "remove": "Entfernen",

@@ -642,13 +642,15 @@
       "keyText": "OpenAI, Anthropic, Gemini, OpenRouter oder ein beliebiger OpenAI-kompatibler Server. Chats gehen an diesen Anbieter, zu dessen Bedingungen.",
       "hosted": "Gehostete Modelle von NeuralGTR",
       "hostedText": "Leg sofort los mit offenen Modellen auf unseren Servern, kostenlos und ohne Konto. Chats werden zum Beantworten dorthin gesendet; wir trainieren nicht damit und protokollieren ihren Text nicht.",
-      "recommended": "Empfohlen"
+      "recommended": "Empfohlen",
+      "localNoMemory": "Kein empfohlenes Modell würde mit dem Arbeitsspeicher dieses Computers gut laufen. Wähle einen anderen Weg oder klicke, um die Modelle selbst durchzusehen.",
+      "localNoDisk": "Für ein empfohlenes Modell ist nicht genug Speicherplatz frei. Gib Platz frei oder wähle einen anderen Weg."
     },
     "setup": {
       "step": "Schritt {step, number} von {steps, number}",
       "continue": "Weiter",
       "back": "Zurück",
-      "lookText": "Drei kurze Schritte, dann geht es los. Zuerst: Wie soll es aussehen?",
+      "lookText": "Ein paar kurze Schritte, dann geht es los. Zuerst: Wie soll es aussehen?",
       "colors": "Oder ein Farbthema wählen",
       "accountTitle": "Möchtest du ein Konto?",
       "accountText": "Du brauchst keins. Ein kostenloses Konto sichert deine Chats und hält sie auf allen deinen Geräten gleich.",
@@ -669,7 +671,10 @@
       "continueWithout": "Ohne Konto fortfahren",
       "later": "Du kannst dich jederzeit unten in der Seitenleiste anmelden und in den Einstellungen ändern, was gespeichert wird.",
       "signedIn": "Du bist angemeldet",
-      "signedInText": "{email}. Wähle, was in deinem Konto gespeichert werden darf. Du kannst es später in den Einstellungen ändern."
+      "signedInText": "{email}. Wähle, was in deinem Konto gespeichert werden darf. Du kannst es später in den Einstellungen ändern.",
+      "onTitle": "Was eingeschaltet ist",
+      "onText": "Das alles ist von Anfang an eingeschaltet. Schalte aus, was du nicht möchtest, jetzt oder später in den Einstellungen.",
+      "onHint": "{id, select, anywhere {Chatte vom Handy oder einem anderen Browser aus mit den Modellen dieses Computers, Ende-zu-Ende-verschlüsselt. Nur Geräte, die du verbindest oder zulässt, kommen hinein.} api {Editoren und Coding-Tools auf diesem Computer können deine lokalen Modelle mit einem Schlüssel nutzen. Nichts verlässt diesen Computer.} memory {Merkt sich dauerhafte Fakten, die du nennst, etwa deinen Namen und deine Vorlieben. In den Einstellungen kannst du sie ansehen und löschen.} autoSearch {Das Modell durchsucht das Web von selbst, wenn eine Frage aktuelle Informationen braucht.} computerAccess {Das Modell kann hier Befehle ausführen und mit Dateien arbeiten, wenn du darum bittest. Die App fragt dich vor jedem Mal.} other {Einmal am Tag meldet die App, dass sie genutzt wurde, mit ihrer Version und deinem System. Keine ID und nichts über dich oder deine Chats.}}"
     }
   },
   "callout": {

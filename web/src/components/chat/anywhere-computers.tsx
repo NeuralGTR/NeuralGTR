@@ -6,7 +6,6 @@ import { useState, type ReactNode } from "react";
 
 import { MonitorIcon, TrashIcon } from "@/components/ui/icons";
 import { useAnywhereJoin, useComputers, useSharingComputers } from "@/hooks/use-anywhere";
-import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import type { AnywhereComputer } from "@/lib/models/anywhere";
 import { forgetComputer, refreshComputer } from "@/lib/pairing/anywhere-client";
 
@@ -28,7 +27,6 @@ export function AnywhereComputers() {
   const kept = new Set(computers.map((c) => (c as AnywhereComputer & { account?: string }).account).filter(Boolean));
   const others = list.status === "ready" ? list.computers.filter((c) => c.online && !kept.has(c.id)) : [];
   const [link, setLink] = useState("");
-  const desktop = useDesktopBridge();
 
   return (
     <div className="flex flex-col gap-6">
@@ -130,11 +128,9 @@ export function AnywhereComputers() {
           <li>{t.rich("stepOn", { b })}</li>
           <li>{t.rich("stepScan", { b })}</li>
         </ol>
-        {!desktop && (
-          <Link href="/download" className={`${secondaryBtn} self-start bg-background`}>
-            {t("download")}
-          </Link>
-        )}
+        <Link href="/download" className={`${secondaryBtn} self-start bg-background`}>
+          {t("download")}
+        </Link>
       </section>
     </div>
   );

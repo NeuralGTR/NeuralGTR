@@ -734,7 +734,7 @@ host at the place picked in the window, so keys the user wants in it never come 
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one. Those of
 turned-on plugins are under them (`plugin-looks.ts`): their colours come as hex, and one in use follows its plugin and goes with it.
 
-**The first start** (`first.rs`) is a setup over the whole window: how the app looks, an account or none, and where chats run
+**The first start** (`first.rs`) is a setup over the whole window: how the app looks, an account or none, what is switched on, and where chats run
 ([desktop.md](desktop.md#first-run)), with one click for a model on this computer. Which step it is, only the window knows; `welcome` in
 `ChatState` says how far the model is. An answer that closes it takes it off the window at once, and it is back only when the
 host couldn't keep that. Then come the [tips](web.md#tips): the window tells the host which of their controls
@@ -1323,6 +1323,9 @@ Since 2026-12-31 it ends such an engine after 5 to 5.6 seconds, also then, tried
 
 Windows' ordinary ends were slow too: about 2.8 seconds, and now and then so late that the guard ended them. Chromium keeps some files of its folder open in the engine until that is gone, and the engine went on trying to remove them for two seconds. It now tries three times, and the app removes the rest at once or at its
 next start. Of 400 ends on GitHub's Windows machine none then took more than 1.3 seconds, and none needed the guard ([#111](https://github.com/NeuralGTR/NeuralGTR/issues/111)). Before that Chromium's own shutdown hung now and then. It hasn't since, but why it did isn't known.
+
+Linux' ordinary ends took two seconds for a like reason. Locked in, the engine has its folder as a place of its own, which it can empty but not take away; the process
+outside does that. The engine tried all the same until it gave up. Now it goes as soon as the folder is empty.
 
 In the third run (2026-12-27) 36 or 37 of 41 passed on each machine, the hostile page reached nothing on all four, and nobody was asked for a dictionary any more:
 

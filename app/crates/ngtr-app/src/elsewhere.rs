@@ -1,5 +1,4 @@
-//! Code on another computer, over SSH or in WSL (docs/product/remote.md#projects-over-ssh-and-in-wsl): `elsewhere.tsx`
-//! and `elsewhere-dialog.tsx`. The host holds the connection and sends the window's calls there (`app-host/elsewhere.ts`);
+//! Code on another computer, over SSH or in WSL (docs/product/remote.md#projects-over-ssh-and-in-wsl). The host holds the connection and sends the window's calls there (`app-host/elsewhere.ts`);
 //! the window shows how it is going, and keeps this computer's tabs until the user comes back.
 
 use everglass::prelude::*;

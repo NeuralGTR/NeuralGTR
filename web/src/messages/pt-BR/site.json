@@ -448,7 +448,7 @@
           "modelsOnly": "Um navegador conectado recebe seus modelos locais e nada mais: nenhum arquivo, nenhuma sessão do Code, nenhuma chave de API",
           "keepsWriting": "Bloqueie o celular no meio de uma resposta: seu computador a termina, e você continua lendo de onde parou",
           "twoWays": "Conecte escaneando um código, ou a partir de um navegador conectado à sua conta depois que você permitir no computador",
-          "offUntil": "Desativado até você ativar, e qualquer dispositivo pode ser removido de novo com um clique"
+          "offUntil": "Ninguém entra até você conectar ou permitir um dispositivo, e dá para removê-lo de novo com um clique"
         }
       }
     },
@@ -753,7 +753,7 @@
       },
       "localOnMyPhone": {
         "q": "Posso usar os modelos do meu computador pelo celular?",
-        "a": "Sim, com o Local Anywhere. Ative-o no app desktop (Configurações → Modelos → Neste computador), escaneie o código com o celular, e os modelos do seu computador aparecem no menu de modelos do celular. O computador precisa estar ligado com o NeuralGTR aberto. As mensagens passam pelo nosso relay criptografadas de ponta a ponta, então ele não consegue lê-las."
+        "a": "Sim, com o Local Anywhere. Confira se ele está ativado no app desktop (Configurações → Modelos → Neste computador), escaneie o código com o celular, e os modelos do seu computador aparecem no menu de modelos do celular. O computador precisa estar ligado com o NeuralGTR aberto. As mensagens passam pelo nosso relay criptografadas de ponta a ponta, então ele não consegue lê-las."
       }
     },
     "pages": {

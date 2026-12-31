@@ -84,6 +84,8 @@ export interface FoundModel {
   /** The app's name, in the user's language. */
   app: string;
   engine: Engine;
+  /** It writes, and doesn't only turn text into numbers, as one for search does. */
+  chats: boolean;
   fit: Fit;
 }
 
@@ -126,8 +128,6 @@ export type DownloadState =
   | { status: "failed"; id: number; label: string; error: string };
 
 export const downloadBusy = (d: DownloadState) => d.status === "preparing" || d.status === "downloading";
-/** 0 to 1, or null while the size isn't known yet. */
-export const downloadShare = (d: DownloadState) => (d.status === "downloading" && d.total > 0 ? Math.min(1, d.done / d.total) : null);
 
 /** Why an import failed (desktop/src/local-convert-rules.ts `ImportError`). */
 export type ImportError = "source" | "disk" | "no-uv" | "no-quantize" | "converter-download" | "converter-checksum" | "convert" | "unsupported" | "quantize" | "download" | "gated";
@@ -240,13 +240,21 @@ export type FirstRun = { kind: "start"; id: string; name: string } | { kind: "us
 export function firstRunPick(status: LocalStatus | null): FirstRun | null {
   if (!status?.server || downloadBusy(status.download)) return null;
   // A model here that may not fit isn't started on its own: on a computer short of memory that can stall everything.
-  const here = status.models.find((m) => m.fit.level !== "too-big");
+  // Nor is one that only speaks, transcribes or decides.
+  const chats = status.models.filter((m) => m.offered && m.fit.level !== "too-big");
+  const here = chats.find((m) => m.fit.level === "fits") ?? chats[0];
   if (here) return { kind: "start", id: here.id, name: here.name };
   // One another app downloaded: the largest that fits comfortably, with nothing to download.
-  const found = status.found.filter((f) => f.fit.level === "fits" && (f.engine === "llama" || status.mlx.installed)).sort((a, b) => b.size - a.size)[0];
+  const found = status.found.filter((f) => f.chats && f.fit.level === "fits" && (f.engine === "llama" || status.mlx.installed)).sort((a, b) => b.size - a.size)[0];
   if (found) return { kind: "use", found: found.id, name: found.name };
   const top = status.suggestions.find((s) => s.top);
   return top ? { kind: "get", repo: top.repo, name: top.name, size: top.size } : null;
+}
+
+/** Why there is no model to pick for this computer; null when there is one, or it isn't known. */
+export function firstRunMissing(status: LocalStatus | null): "memory" | "disk" | null {
+  if (!status?.server || downloadBusy(status.download) || firstRunPick(status)) return null;
+  return status.suggestions.some((s) => s.fit.level === "fits" && s.fit.diskShort) ? "disk" : "memory";
 }
 
 /**

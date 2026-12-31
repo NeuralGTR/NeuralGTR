@@ -1,4 +1,4 @@
-//! A Word, Excel or PowerPoint file in the Files tab (`office-preview.tsx`): its text, tables and pictures, not its layout.
+//! A Word, Excel or PowerPoint file in the Files tab: its text, tables and pictures, not its layout.
 //! The host read it into plain data (`desktop/src/app-host/office.ts`); a sheet's rows are built as they come into sight.
 
 use std::panic::catch_unwind;

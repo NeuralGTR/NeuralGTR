@@ -1,5 +1,4 @@
-//! Settings, Code (`web/src/components/chat/code-settings.tsx`, `web/src/components/code/rules-editor.tsx`,
-//! `editor-setup.tsx`): the defaults of new sessions and how the agent works. The hooks and MCP servers in it are in
+//! Settings, Code (docs/product/code.md#settings): the defaults of new sessions and how the agent works. The hooks and MCP servers in it are in
 //! `code_lists_settings.rs`. The host checks and keeps what is set, and alone knows what a rule is.
 
 use everglass::prelude::*;

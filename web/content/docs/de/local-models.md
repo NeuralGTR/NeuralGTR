@@ -5,7 +5,7 @@ section: models
 order: 0
 reviewed: 2026-12-22
 sources: docs/product/local-models.md, docs/product/local-models.md#a-local-api-for-other-apps, docs/product/providers.md
-translated: f03308ded0479555
+translated: 7356d32bb3882b42
 ---
 
 Mit einem lokalen Modell antwortet NeuralGTR auf deinem eigenen Computer: Deine Chats verlassen ihn nie, und es funktioniert offline. Die [Desktop-App](/desktop-app) lädt Modelle für dich herunter und führt sie mit llama.cpp aus.
@@ -69,9 +69,9 @@ Ihre Modelle erscheinen unter **Schon auf diesem Computer**. Um stattdessen übe
 
 ## In deinem Editor oder anderen Tools nutzen
 
-Schalte **Lokale API für andere Apps** unter **Einstellungen → Modelle → Auf diesem Computer** ein. Deine lokalen Modelle antworten dann anderen Programmen auf diesem Computer unter `http://127.0.0.1:11800/v1`, im OpenAI- oder Anthropic-Format, mit einem Schlüssel, den die App anzeigt. Kopiere den Block für dein Tool (`OPENAI_BASE_URL` und `OPENAI_API_KEY` oder `ANTHROPIC_BASE_URL` und `ANTHROPIC_API_KEY`) und nimm die ID eines Modells aus **Deine Modelle** als Modellnamen. Eine Anfrage lädt das Modell, das sie nennt.
+**Lokale API für andere Apps** findest du unter **Einstellungen → Modelle → Auf diesem Computer**. Ist sie an, antworten deine lokalen Modelle anderen Programmen auf diesem Computer unter `http://127.0.0.1:11800/v1`, im OpenAI- oder Anthropic-Format, mit einem Schlüssel, den die App anzeigt. Kopiere den Block für dein Tool (`OPENAI_BASE_URL` und `OPENAI_API_KEY` oder `ANTHROPIC_BASE_URL` und `ANTHROPIC_API_KEY`) und nimm die ID eines Modells aus **Deine Modelle** als Modellnamen. Eine Anfrage lädt das Modell, das sie nennt.
 
-Sie ist aus, bis du sie einschaltest, hört nur auf diesem Computer und lehnt Webseiten ab, solange du sie nicht einträgst. Jeder mit dem Schlüssel kann deine Modelle von diesem Computer aus nutzen; **Neuer Schlüssel** ersetzt ihn.
+Seit Version 0.8.0 ist sie von Anfang an eingeschaltet; davor schaltest du sie selbst ein. Sie hört nur auf diesem Computer und lehnt Webseiten ab, solange du sie nicht einträgst. Jeder mit dem Schlüssel kann deine Modelle von diesem Computer aus nutzen; **Neuer Schlüssel** ersetzt ihn.
 
 ## Aktuelle Grenzen
 

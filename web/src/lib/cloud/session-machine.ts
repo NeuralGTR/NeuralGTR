@@ -110,5 +110,3 @@ function ended(s: Extract<CloudSessionState, { status: "stopping" }>, cleaned: b
 
 /** Whether the session offers Stop and delete: a live run, or one whose deletion wasn't confirmed. */
 export const canStop = (s: CloudSessionState | null): boolean => s?.status === "live" || (s?.status === "ended" && !!s.runId && !s.cleaned);
-/** Whether a new run can be started for the session. */
-export const canStart = (s: CloudSessionState | null): boolean => !s || s.status === "ended";

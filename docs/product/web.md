@@ -574,7 +574,7 @@ order, each a short label:
 
 - **On this computer** (private, offline): models running locally in the desktop app (`isLocalModel` in
   `lib/models/model-choice.ts`, the `local…` connections labelled "This Mac: …" or "This computer: …",
-  [desktop.md](local-models.md)). Below them, in the desktop app (`components/chat/local-model-offer.tsx`):
+  [desktop.md](local-models.md)). Below them, in the desktop app (`app/crates/ngtr-app/src/local_offer.rs`):
   - a download in progress;
   - downloaded models that may not fit here, with **Start** (the others are in the list itself and load when used);
   - with none downloaded, models Ollama or LM Studio already have here, with **Use**, or else two recommended for this
@@ -761,7 +761,7 @@ panel](browser-extension.md#continue-in-code), it starts in [`ngtr`](code.md#ngt
   to do the task in Code or says yes after it offers; its `task` is written for an agent that hasn't seen the chat, and
   `project` names a folder when the user named one.
 
-**In the desktop app** either way opens the **Continue in Code** dialog (`components/chat/handoff-dialog.tsx`): the goal
+**In the desktop app** either way opens the **Continue in Code** dialog (`app/crates/ngtr-app/src/handoff.rs`): the goal
 (the model's `task`, or from the menu the user's latest message), a tick for **Include the chat's latest messages**, and
 the project, picked from Code's projects (the one the model named, or the only one there is) or with **Open a folder…**.
 Nothing starts until the user presses **Start in Code**; closing it, or stopping the reply that asked, tells the model
@@ -1894,36 +1894,31 @@ web/src/
 
 ## README images
 
-The README shows `docs/images/demo.gif`, a short recording of NeuralGTR Desktop in use, taken in one go the way a
-person would drive it: a chart asked of the model on this computer, the model picker (the model on this computer, your
-own Mistral key, the hosted open models) switched to the Mistral model, a question that searches the web first and
-answers with numbered sources, **Code** fixing two failing tests in a project, then **Settings → Models → API keys**.
-`docs/images/app-chat-dark.png` is the chat with a chart, used for the website's screenshot. Regenerate both after a
-visible UI change with the dev server running on :3000 and ffmpeg installed (it encodes the GIF; `brew install ffmpeg`):
+The README shows `docs/images/demo.gif`, NeuralGTR Desktop in use: a chart from a model on this computer, the model
+menu, what a Code session changed, then **Settings → Models**. Make it again after a visible change of the app (needs
+Rust and ffmpeg, `brew install ffmpeg`):
+
+```bash
+node scripts/readme/demo.mjs
+```
+
+It is drawn by the app itself: the script has the app's sample (`app/crates/ngtr-app/examples/sample.rs`) press
+through three scenes without a window and save what it draws (`--clip`), and ffmpeg puts them together. The chats and the
+session are the sample's made-up ones, and no model is called. The chart is recorded with the others in
+`app/fixtures/visuals.json`.
+
+`docs/images/app-chat-dark.png` is the browser app's chat with a chart, for the website's picture. With the dev server
+running on :3000:
 
 ```bash
 node scripts/readme/screenshots.mjs
 ```
 
-It starts headless Chrome on a throwaway profile (`--chrome PATH` for another install, `--url` for
-another server, `--only shot` or `--only demo` for one of the two), loads the app (`/app`) with sample chats put in
-`localStorage`, captures the desktop chat with a chart (dark), then records the demo as a run of screenshots turned
-into a GIF (about a minute, 2 MB). Headless screenshots have no system pointer, so the page draws one (a top-layer
-popover, so it stays above open dialogs) and shows a ring where it clicks; the script moves it along eased paths with
-real mouse events (menus open, rows light up on hover), clicks with real mouse events and types key by key. No model
-is called and nothing is downloaded: a stand-in for the page's `fetch` answers `/api/models` with a sample list of the
-hosted open models (plus the device's own connections, so the local model and the Mistral key join the picker) and
-`/api/chat` with sample replies streamed word by word, picked by the message's words (the search one sends the
-search's progress and sources first, as the server does), and refuses every other call that would reach a model.
-`scripts/readme/desktop-stand-in.js` stands in for the desktop app's bridge (`window.neuralgtrDesktop`): a Mac with
-16 GB and one local model already running, a Mistral connection kept on the device (with a placeholder key), and a
-sample Code project (`slugify`) whose session is a scripted run of agent-protocol events. Calls it doesn't know answer
-"not in the demo", which shows on screen, so a part of the app the demo shows that changes its bridge calls or
-protocol events needs the stand-in updated with it. The chats, the replies, the sources and the session are sample
-data.
+It starts headless Chrome on a throwaway profile (`--chrome PATH` for another install, `--url` for another server) and
+loads `/app` with sample chats put in `localStorage`. A stand-in for the page's `fetch` answers `/api/models` with a
+sample list and refuses every other call that would reach a model.
 
-The Code screenshots (`docs/images/code-shots/changes-*.png`) are a real session in NeuralGTR Desktop, since the Code
-workspace runs only there: a small sample project with two failing tests (a `slugify` function, `node --test`), the
+The Code screenshots (`docs/images/code-shots/changes-*.png`) are a real session in NeuralGTR Desktop: a small sample project with two failing tests (a `slugify` function, `node --test`), the
 task "Two tests in test/ are failing. Find out why and fix them." in **Auto-edit**, then the **Changes** tab with the
 file's diff open and the left sidebar closed (so no one's own sessions or name show). Capture the window in each theme
 (**Settings → Appearance**) with `screencapture -x -o -l <window id>`, then `sips -Z 1600` each into

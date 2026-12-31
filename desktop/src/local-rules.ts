@@ -140,6 +140,26 @@ export function parseNvidiaSmi(out: string): Hardware["gpu"] {
   return best;
 }
 
+/** Below this a graphics card's own memory is a part of the computer's that a built-in one keeps, or too little for any model. */
+const LEAST_VRAM = 3 * GB;
+
+/** A graphics card by its own memory; null for one that is better judged as a computer without. */
+export const cardOf = (name: string, vram: number): Hardware["gpu"] => (vram >= LEAST_VRAM ? { name, vram, unified: false } : null);
+
+/** Windows's graphics cards as `name|bytes` per line (`WINDOWS_CARDS`): the one with the most memory of its own. */
+export function parseWindowsCards(out: string): Hardware["gpu"] {
+  const cards = out.split(/\r?\n/).flatMap((line) => {
+    const m = /^(.+)\|(\d+)$/.exec(line.trim());
+    return m ? [{ name: m[1].trim(), vram: Number(m[2]) }] : [];
+  });
+  const most = cards.sort((a, b) => b.vram - a.vram)[0];
+  return most ? cardOf(most.name, most.vram) : null;
+}
+
+/** Asks Windows for them: a driver writes its card's memory into the registry, where cards taken out stay too. */
+export const WINDOWS_CARDS =
+  "$here = (Get-CimInstance Win32_VideoController).Name; Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' -ErrorAction SilentlyContinue | Where-Object { $here -contains $_.DriverDesc } | ForEach-Object { $_.DriverDesc + '|' + $_.'HardwareInformation.qwMemorySize' }";
+
 /** The GPU when the system says nothing better: Apple silicon shares its memory with the GPU. */
 export function defaultGpu(platform: string, arch: string, memory: number): Hardware["gpu"] {
   return platform === "darwin" && arch === "arm64" ? { name: "Apple GPU", vram: memory, unified: true } : null;
@@ -372,25 +392,35 @@ export function groupQuants(files: { path: string; size: number }[]): Quant[] {
   return whole.sort((a, b) => a.size - b.size);
 }
 
+/**
+ * The most a model may read of itself for each word on a computer without a graphics card, GB. Ordinary memory gives
+ * some 40 GB a second, so this is about ten words a second; past it a model that thinks first keeps people waiting.
+ */
+const READS_WITHOUT_GPU = 4;
+
 /** The default sizes, best first: above Q4_K_M only when there is plenty of room, since it is the usual sweet spot. */
 const PREFERRED = ["Q8_0", "Q6_K", "Q5_K_M", "Q4_K_M"];
 
 /**
  * The quantization to download for this computer:
  * 1. Q4_K_M, or a better one of Q5_K_M / Q6_K / Q8_0 that needs at most half of what fits (small models lose the most
- *    to quantization, and have the room);
+ *    to quantization, and have the room) and isn't slow without a graphics card;
  * 2. else the best quantization that fits;
  * 3. else the smallest (the page shows it as too big, and the user may still get it).
- * Full-precision files (F16, BF16, F32) only when there is nothing else.
+ * Full-precision files (F16, BF16, F32) only when there is nothing else, and sizes the disk has no room for never
+ * while another has. Where nothing fits on a graphics card, the memory beside it decides.
  */
 export function pickQuant(quants: Quant[], hw: Hardware): Quant | null {
   if (!quants.length) return null;
   const quantized = quants.filter((q) => !/^B?F\d/.test(q.quant));
-  const pool = quantized.length ? quantized : quants;
+  const kept = quantized.length ? quantized : quants;
+  const stored = kept.filter((q) => !fitOf(q, hw).diskShort);
+  const pool = stored.length ? stored : kept;
   const fits = pool.filter((q) => fitOf(q, hw).level === "fits");
+  if (!fits.length && hw.gpu && !hw.gpu.unified) return pickQuant(quants, { ...hw, gpu: null });
   const base = fits.find((q) => q.quant === "Q4_K_M");
   if (base) {
-    const roomy = (q: Quant) => fitOf({ size: q.size * 2 }, hw).level === "fits";
+    const roomy = (q: Quant) => fitOf({ size: q.size * 2 }, hw).level === "fits" && (!!hw.gpu || q.size <= READS_WITHOUT_GPU * GB);
     for (const name of PREFERRED) {
       const q = fits.find((x) => x.quant === name && (name === "Q4_K_M" || roomy(x)));
       if (q) return q;
@@ -513,16 +543,21 @@ export interface Suggestion {
 
 /**
  * The recommended models for this computer (web/src/lib/models/local-catalog.ts, the bundled list or a newer one the app
- * fetched; no network needed here), each at the size `pickQuant` would choose. Ones that fit are recommended, and the
- * highest ranked of them is the top pick.
+ * fetched; no network needed here), each at the size `pickQuant` would choose. Ones that run well here are recommended:
+ * they fit in memory and on the disk and, without a graphics card, aren't too slow. The highest ranked of them is the top
+ * pick. Where a graphics card is too small for any of them, they are judged as on a computer without one.
  */
 export function suggestions(hw: Hardware, catalog: Catalog = BUNDLED_CATALOG): Suggestion[] {
-  const list = catalog.models.map((c) => {
-    const sizes = Object.entries(c.sizes).map(([quant, gb]) => ({ quant, files: [], size: gb * GB }));
-    const q = pickQuant(sizes, hw)!;
-    const fit = fitOf(q, hw);
-    return { repo: c.repo, name: c.name, quant: q.quant, size: q.size, fit, recommended: fit.level === "fits", score: c.score ?? null, top: false, rank: c.rank, added: c.added };
-  });
+  const judged = (on: Hardware) =>
+    catalog.models.map((c) => {
+      const sizes = Object.entries(c.sizes).map(([quant, gb]) => ({ quant, files: [], size: gb * GB }));
+      const q = pickQuant(sizes, on)!;
+      const fit = fitOf(q, on);
+      const quick = !!on.gpu || (c.reads ?? q.size / GB) <= READS_WITHOUT_GPU;
+      return { repo: c.repo, name: c.name, quant: q.quant, size: q.size, fit, recommended: fit.level === "fits" && !fit.diskShort && quick, score: c.score ?? null, top: false, rank: c.rank, added: c.added };
+    });
+  const here = judged(hw);
+  const list = hw.gpu && !here.some((s) => s.fit.level === "fits") ? judged({ ...hw, gpu: null }) : here;
   const best = Math.max(...list.filter((s) => s.recommended).map((s) => s.rank));
   return list.map((s) => ({ ...s, top: s.rank === best }));
 }

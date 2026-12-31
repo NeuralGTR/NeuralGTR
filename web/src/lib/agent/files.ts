@@ -11,10 +11,6 @@ export function displayPath(root: string): string {
   return root.replace(/^\/Users\/[^/]+(?=\/|$)/, "~").replace(/^\/home\/[^/]+(?=\/|$)/, "~").replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/, "~");
 }
 
-const PREVIEWABLE = /\.(html?|svg|png|jpe?g|gif|webp|pdf|txt|md)$/i;
-/** Pages, images, PDFs and text: what "Open" offers (never scripts or apps). */
-export const canOpen = (path: string): boolean => PREVIEWABLE.test(path);
-
 export interface ChangedFile {
   path: string;
   /** True when the file didn't exist before this turn. */

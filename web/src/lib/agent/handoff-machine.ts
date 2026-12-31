@@ -1,5 +1,5 @@
 /**
- * The "Continue in Code" dialog's lifecycle (lib/agent/handoff.ts, components/chat/handoff-dialog.tsx): it reads the
+ * The "Continue in Code" dialog's lifecycle (lib/agent/handoff.ts, app/crates/ngtr-app/src/handoff.rs): it reads the
  * desktop app's projects, the user picks one (or opens another folder), edits the goal and starts. Pure, so it is
  * tested; hooks/use-code-handoff.ts drives it.
  */

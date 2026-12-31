@@ -153,8 +153,7 @@ pub fn sections(t: &Theme) -> Color {
     more(t).sidebar
 }
 
-/// How much of what is under it one layer of the sidebar's colour lets through, in the web app's desktop window (`html[data-desktop]
-/// .bg-sidebar`).
+/// How much of what is under it one layer of the sidebar's colour lets through.
 const THROUGH: f32 = 0.38;
 
 /// Behind the session tabs: one layer on the window's background.

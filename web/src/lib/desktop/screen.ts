@@ -4,7 +4,7 @@
  * function specs, so any capable model can use them. The desktop's main process runs every call (`computer:tool`):
  * the first use ever asks the user in a native dialog and keeps the answer, then the user's request is the go-ahead
  * (more native questions only if they turned on "Ask before using each app"), and terminals, system settings and
- * password managers are off limits. On macOS the first use opens the permission setup (screen-setup-machine.ts).
+ * password managers are off limits. On macOS the first use opens the permission setup (app/crates/ngtr-app/src/screen_setup.rs).
  * Offered while the desktop app reports it on: installed, and the user hasn't said no.
  *
  * The app_* tools use one named app in the background instead (docs/product/code.md#background-app-control): a
@@ -259,43 +259,14 @@ export function asksForScreen(text: string): boolean {
   );
 }
 
-let status: boolean | null = null;
+let status = false;
 
-/** The desktop app's answer: `enabled` offers the tools; `installed` is false where this copy has no screen control. */
-export async function readScreenStatus(): Promise<{ enabled: boolean; installed: boolean }> {
-  if (!desktopBridge()) {
-    status = false;
-    return { enabled: false, installed: false };
-  }
-  const s = await desktopCall<{ enabled?: boolean; installed?: boolean }>("screen:status").catch(() => null);
-  status = s?.enabled === true;
-  return { enabled: status, installed: s?.installed === true };
-}
-
-/** Whether the desktop app has screen control on; false outside it (and in ngtr). Asked once, kept current by Settings. */
+/** Whether the desktop app has screen control on; false outside it (and in ngtr). Asked every time: Settings can turn it on or off meanwhile. */
 export async function screenControlOn(): Promise<boolean> {
-  return status ?? (await readScreenStatus()).enabled;
+  if (!desktopBridge()) return (status = false);
+  const s = await desktopCall<{ enabled?: boolean }>("screen:status").catch(() => null);
+  return (status = s?.enabled === true);
 }
 
-/** The answer once it is known (false until then), for code that can't wait. */
-export const screenControlKnown = (): boolean => status === true;
-
-// ── Setup and settings (the desktop app's window only) ─────────────────────────────────────────────────────────────
-
-export interface ScreenSettings {
-  /** Ask to start, then before the first click or key in each app. Off by default: asking the model is the go-ahead. */
-  ask: boolean;
-  /** The user's answer to the first-use question; `denied` turns the tools off. */
-  access: "unset" | "allowed" | "denied";
-}
-
-export const readScreenSettings = () => desktopCall<ScreenSettings>("screen:settings");
-export async function saveScreenSettings(s: ScreenSettings): Promise<ScreenSettings> {
-  const saved = await desktopCall<ScreenSettings>("screen:set-settings", s);
-  status = saved.access !== "denied";
-  return saved;
-}
-
-/** Opens the setup dialog from anywhere in the window (Settings' Set up button); the main process opens it too. */
-export const SETUP_EVENT = "neuralgtr:screen-setup";
-export const openScreenSetup = () => window.dispatchEvent(new Event(SETUP_EVENT));
+/** The last answer (false before the first), for code that can't wait. */
+export const screenControlKnown = (): boolean => status;

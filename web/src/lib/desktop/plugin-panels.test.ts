@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MAX_PANEL_STATE, forgetPanels, panelCall, panelStart } from "./plugin-panels";
+import { MAX_PANEL_STATE, panelCall, panelStart } from "./plugin-panels";
 
 // The browser's storage as a plain object with the same two methods; its keys are the stored names.
 beforeEach(() => {
@@ -34,12 +34,5 @@ describe("what a panel keeps", () => {
     await expect(panelCall(at("user:night"), "run_command", { command: "ls" })).rejects.toThrow("no tool run_command");
     await expect(panelCall(at("user:night"), "save_state", { state: "x".repeat(MAX_PANEL_STATE) })).rejects.toThrow("can keep");
     expect(kept(at("user:night"))).toBeNull();
-  });
-
-  it("goes with the plugin, leaving others with a similar name", async () => {
-    for (const p of ["user:night", "user:night-2"]) await panelCall(at(p, "a"), "save_state", { state: 1 });
-    forgetPanels("user:night");
-    expect(kept(at("user:night", "a"))).toBeNull();
-    expect(kept(at("user:night-2", "a"))).toBe(1);
   });
 });

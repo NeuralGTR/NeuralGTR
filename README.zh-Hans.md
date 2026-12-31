@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img alt="正在使用的 NeuralGTR Desktop：这台电脑上的模型画出的图表、模型选择器、带来源的网页搜索回答、Code 修复两个失败的测试，以及设置 → 模型" src="docs/images/demo.gif" width="100%">
+  <img alt="正在使用的 NeuralGTR Desktop：这台电脑上的模型画出的图表、模型选择器、Code 会话的更改，以及设置 → 模型" src="docs/images/demo.gif" width="100%">
 </p>
 
 **NeuralGTR** 适用于任何模型：在你自己电脑上运行的模型、你自己的提供商密钥或任何兼容 OpenAI 的服务器，或者托管模型。它免费、默认私密，而且无需账号。

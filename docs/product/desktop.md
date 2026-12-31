@@ -398,14 +398,16 @@ nothing syncs, as when signed out, and connectors can't be kept in the account
 
 ## First run
 
-The first time the desktop app opens, a setup screen fills its window (`first.rs`, saved as `neuralgtr.setup` once it is answered). It has three
+The first time the desktop app opens, a setup screen fills its window (`first.rs`, saved as `neuralgtr.setup` once it is answered). It has four
 steps, with **Back** and dots that show how far it is:
 
 1. **How it looks:** system, light, dark or one of the built-in themes. The window wears what is pressed at once, as in **Settings → Appearance**.
 2. **An account, or none:** two cards. One has a switch for each thing that goes through the account
    ([What goes through your account](#what-goes-through-your-account)) and **Sign in or sign up**; the other says what works the same without one and
    what is missed. The switches hold before anyone signs in, so nothing is sent that wasn't wanted. After signing in, the step says which account it is, with the same switches.
-3. **Where should your chats run?** (its lifecycle is `web/src/lib/models/first-run-machine.ts`):
+3. **What's switched on:** what is on from the start, each with the switch that **Settings** has for it: Local Anywhere, the local API for other apps, memory,
+   automatic web search, computer access and usage statistics. One that isn't there on this computer, such as the local API without a keychain, isn't shown.
+4. **Where should your chats run?** (its lifecycle is `web/src/lib/models/first-run-machine.ts`):
 
 | Choice | What happens | Where messages go |
 | --- | --- | --- |
@@ -419,8 +421,8 @@ message box names where each chat goes ([Model picker](web.md#model-picker)).
 **On this computer in one click** (`firstRunPick` and `runFirstRun` in `web/src/lib/models/local-models.ts`): the card names what it will do, read from the
 computer's memory and GPU ([Local models](local-models.md)):
 
-- a model already here that fits, or one Ollama or LM Studio has: **Starts** it;
-- else the best recommended model that fits (`top` in `suggestions`), at the size picked for this computer:
+- a model already here that chats, one that fits before one that is tight, or one Ollama or LM Studio has: **Starts** it;
+- else the best recommended model ([What is recommended](local-models.md#what-is-recommended); `top` in `suggestions`), at the size picked for this computer:
   **Gets** it (its size in GB on the card), then starts it.
 
 The screen stays open with the download's progress, then **Starting…**, and closes into the chat with the model picked

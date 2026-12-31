@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
-import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { loadAccountSearch, onAccountSearch, removeAccountSearch, saveAccountSearch, type AccountSearchView } from "@/lib/search/account-search";
 import { SEARCH_BACKEND_KINDS, SEARCH_BACKENDS, normalizeSearchBackend, type SearchBackend, type SearchBackendKind } from "@/lib/search/backends";
 import { deviceSearchBackend, onDeviceSearchBackend, setDeviceSearchBackend } from "@/lib/search/device-search";
@@ -20,12 +19,10 @@ type Saving = { status: "idle" } | { status: "saving" } | { status: "failed"; er
  * Settings → Tools → **Search with** (docs/product/search.md#search-backends): our SearXNG, your own SearXNG, or a
  * search API with your own key. Signed in, it is kept in the account (encrypted on the server, never shown again) and
  * every device signed in to it searches with it; otherwise, or with **Keep in my account** off, it is kept on this
- * device and sent with each request. One kept on this device wins here. The desktop app's default is the same search,
- * through the service, and its hint says what goes there.
+ * device and sent with each request. One kept on this device wins here.
  */
 export function SearchBackendSettings({ signedIn = false }: { signedIn?: boolean }) {
   const t = useTranslations("settings.searchBackend");
-  const desktop = useDesktopBridge();
   const [device, setDevice] = useState(() => deviceSearchBackend());
   const [account, setAccount] = useState<AccountSearchView | null>(null);
   const shown: { kind: Choice; url?: string } | null = device ?? account;
@@ -124,8 +121,6 @@ export function SearchBackendSettings({ signedIn = false }: { signedIn?: boolean
     ) : (
       t("accountKey", { label: label(account.kind), hint: account.hint, price: SEARCH_BACKENDS[account.kind].price })
     )
-  ) : desktop ? (
-    t("desktopDefault")
   ) : (
     t("neuralgtrSOwnSearch")
   );
@@ -188,7 +183,7 @@ export function SearchBackendSettings({ signedIn = false }: { signedIn?: boolean
           <Switch checked={keep} onChange={setKeep} label={t("keepInMyAccount")} />
         </div>
       )}
-      {choice === "searxng" && <p className="text-xs text-muted">{desktop ? t("searxngNoteDesktop") : t("searxngNote")}</p>}
+      {choice === "searxng" && <p className="text-xs text-muted">{t("searxngNote")}</p>}
       {preset && (
         <p className="text-xs text-muted">
           {preset.price}.{" "}

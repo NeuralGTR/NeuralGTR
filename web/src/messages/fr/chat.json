@@ -642,13 +642,15 @@
       "keyText": "OpenAI, Anthropic, Gemini, OpenRouter ou tout serveur compatible OpenAI. Les conversations vont à ce fournisseur, selon ses conditions.",
       "hosted": "Modèles hébergés par NeuralGTR",
       "hostedText": "Commencez tout de suite avec des modèles ouverts sur nos serveurs, gratuitement et sans compte. Les conversations y sont envoyées pour obtenir une réponse ; nous ne les utilisons pas pour l’entraînement et n’enregistrons pas leur texte.",
-      "recommended": "Recommandé"
+      "recommended": "Recommandé",
+      "localNoMemory": "Aucun modèle recommandé ne fonctionnerait bien avec la mémoire de cet ordinateur. Choisissez une autre option, ou cliquez pour parcourir les modèles vous-même.",
+      "localNoDisk": "Il n’y a pas assez d’espace disque libre pour un modèle recommandé. Libérez de l’espace ou choisissez une autre option."
     },
     "setup": {
       "step": "Étape {step, number} sur {steps, number}",
       "continue": "Continuer",
       "back": "Retour",
-      "lookText": "Trois petites étapes et tout est prêt. D’abord, quelle apparence voulez-vous ?",
+      "lookText": "Quelques petites étapes et tout est prêt. D’abord, quelle apparence voulez-vous ?",
       "colors": "Ou choisissez un thème de couleur",
       "accountTitle": "Voulez-vous un compte ?",
       "accountText": "Ce n’est pas nécessaire. Un compte gratuit protège vos conversations et les garde identiques sur tous vos appareils.",
@@ -669,7 +671,10 @@
       "continueWithout": "Continuer sans compte",
       "later": "Vous pouvez vous connecter à tout moment, en bas de la barre latérale, et modifier dans les paramètres ce qui est enregistré.",
       "signedIn": "Vous êtes connecté",
-      "signedInText": "{email}. Choisissez ce qui peut être enregistré dans votre compte. Vous pourrez le modifier plus tard dans les paramètres."
+      "signedInText": "{email}. Choisissez ce qui peut être enregistré dans votre compte. Vous pourrez le modifier plus tard dans les paramètres.",
+      "onTitle": "Ce qui est activé",
+      "onText": "Tout ceci est activé dès le départ. Désactivez ce que vous ne voulez pas, maintenant ou plus tard dans les paramètres.",
+      "onHint": "{id, select, anywhere {Discutez avec les modèles de cet ordinateur depuis votre téléphone ou un autre navigateur, avec chiffrement de bout en bout. Seuls les appareils que vous connectez ou autorisez y ont accès.} api {Permet aux éditeurs et outils de code de cet ordinateur d’utiliser vos modèles locaux, avec une clé. Rien ne quitte cet ordinateur.} memory {Retient les informations durables que vous donnez, comme votre nom et vos préférences. Vous pouvez les voir et les supprimer dans les paramètres.} autoSearch {Le modèle cherche sur le web de lui-même quand une question demande des informations récentes.} computerAccess {Le modèle peut exécuter des commandes et travailler avec des fichiers ici quand vous le demandez. L’application vous demande avant chacune.} other {Une fois par jour, l’application signale qu’elle a été utilisée, avec sa version et votre système. Aucun identifiant, et rien sur vous ni sur vos conversations.}}"
     }
   },
   "callout": {

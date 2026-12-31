@@ -1,4 +1,4 @@
-//! The model menu's part for models on this computer that aren't in the list yet (`LocalOffer` in local-model-offer.tsx):
+//! The model menu's part for models on this computer that aren't in the list yet:
 //! the download under way, those here that may not fit, one that Ollama or LM Studio has, what is recommended while there is
 //! none, and what Hugging Face has for the words typed in the menu's search field.
 

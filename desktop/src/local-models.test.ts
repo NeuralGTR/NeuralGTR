@@ -25,6 +25,7 @@ const ipc = vi.hoisted(() => ({
   /** What the native folder or file dialog picks; null is Cancel. */
   pick: null as string | null,
   opened: [] as string[],
+  keychain: true,
 }));
 
 vi.mock("./app-host/system", () => ({
@@ -40,7 +41,7 @@ vi.mock("./app-host/system", () => ({
   },
   // The keychain, as a reversible stand-in: what is written is never the plain settings.
   safeStorage: {
-    isAsyncEncryptionAvailable: async () => true,
+    isAsyncEncryptionAvailable: async () => ipc.keychain,
     encryptStringAsync: async (v: string) => Buffer.from(v).reverse(),
     decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }),
   },
@@ -139,8 +140,11 @@ function fakeFetch(input: string | URL, init?: RequestInit): Promise<Response> {
 }
 
 beforeAll(async () => {
+  ipc.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-local-"));
   await startKeychain();
   await installLocalModels(() => {}, null);
+  await invoke("local-api:set", { on: false });
+  rmSync(ipc.userData, { recursive: true, force: true });
 });
 beforeEach(() => {
   ipc.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-local-"));
@@ -677,7 +681,42 @@ describe("the local API over IPC", () => {
     });
   type Api = { state: { status: string }; on: boolean; port: number; key: string; origins: string[]; url: string };
 
-  it("is off until turned on; then makes a key, keeps it encrypted, and answers on the port", async () => {
+  /** A start of the app with what userData holds, and what the settings then say. The usual port may be taken here, so only they count. */
+  async function start(): Promise<Api> {
+    vi.resetModules();
+    await (await import("./keychain")).startKeychain();
+    await (await import("./local-models")).installLocalModels(() => {}, null);
+    return value<Api>(invoke("local-api:status", {}));
+  }
+
+  it("is on from the first start with a key of its own, and stays as it was left", async () => {
+    const first = await start();
+    expect(first).toMatchObject({ on: true, origins: [] });
+    expect(first.key).toMatch(/^ngtr-local-[\w-]{43}$/);
+    expect(readFileSync(path.join(ipc.userData, "local-api.json"), "utf8")).not.toContain(first.key);
+    await invoke("local-api:set", { on: false });
+    expect(await start()).toMatchObject({ on: false, key: first.key, state: { status: "off" } });
+  });
+
+  it("stays off when its settings can't be read, and leaves the file", async () => {
+    writeFileSync(path.join(ipc.userData, "local-api.json"), "not sealed");
+    expect(await start()).toMatchObject({ on: false, state: { status: "off" } });
+    expect(readFileSync(path.join(ipc.userData, "local-api.json"), "utf8")).toBe("not sealed");
+  });
+
+  it("stays off without a keychain to keep its key in", async () => {
+    ipc.keychain = false;
+    try {
+      expect(await start()).toMatchObject({ on: false, state: { status: "off" } });
+      expect(existsSync(path.join(ipc.userData, "local-api.json"))).toBe(false);
+    } finally {
+      ipc.keychain = true;
+      await start();
+      await invoke("local-api:set", { on: false });
+    }
+  });
+
+  it("turned on, makes a key, keeps it encrypted, and answers on the port", async () => {
     expect(await value(invoke("local-api:status", {}))).toMatchObject({ state: { status: "off" }, on: false, key: "" });
     const port = await freePort();
     const on = await value<Api>(invoke("local-api:set", { on: true, port, origins: ["https://app.example/"] }));

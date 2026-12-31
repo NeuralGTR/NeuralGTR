@@ -271,8 +271,7 @@
     "https": "https://",
     "theNeuralgtrSiteWhere": "Die NeuralGTR-Website, auf der du dein Konto hast (oder anlegen wirst).",
     "back": "Zurück",
-    "thisComputerSKeychain": "Der Schlüsselbund dieses Computers ist nicht verfügbar, daher bleibst du angemeldet, bis du die App beendest.",
-    "signedInAs": "Angemeldet als {email}."
+    "thisComputerSKeychain": "Der Schlüsselbund dieses Computers ist nicht verfügbar, daher bleibst du angemeldet, bis du die App beendest."
   },
   "linkDesktop": {
     "startFromTheApp": "Starte in der App",

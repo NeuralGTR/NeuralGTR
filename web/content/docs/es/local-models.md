@@ -5,7 +5,7 @@ section: models
 order: 0
 reviewed: 2026-12-22
 sources: docs/product/local-models.md, docs/product/local-models.md#a-local-api-for-other-apps, docs/product/providers.md
-translated: f03308ded0479555
+translated: 7356d32bb3882b42
 ---
 
 Con un modelo local, NeuralGTR responde en tu propio equipo: tus chats nunca salen de él y funciona sin conexión. La [app de escritorio](/desktop-app) descarga y ejecuta los modelos por ti con llama.cpp.
@@ -67,9 +67,9 @@ Sus modelos aparecen en **Ya en este equipo**. Para chatear a través de la app 
 
 ## Úsalos en tu editor u otras herramientas
 
-Activa **API local para otras apps** en **Ajustes → Modelos → En este equipo**. Tus modelos locales responderán entonces a otros programas de este equipo en `http://127.0.0.1:11800/v1`, en el formato de OpenAI o de Anthropic, con una clave que muestra la app. Copia el bloque de tu herramienta (`OPENAI_BASE_URL` y `OPENAI_API_KEY`, o `ANTHROPIC_BASE_URL` y `ANTHROPIC_API_KEY`) y usa el id de un modelo de **Tus modelos** como nombre del modelo. Una petición carga el modelo que nombra.
+**API local para otras apps** está en **Ajustes → Modelos → En este equipo**. Con ella activada, tus modelos locales responden a otros programas de este equipo en `http://127.0.0.1:11800/v1`, en el formato de OpenAI o de Anthropic, con una clave que muestra la app. Copia el bloque de tu herramienta (`OPENAI_BASE_URL` y `OPENAI_API_KEY`, o `ANTHROPIC_BASE_URL` y `ANTHROPIC_API_KEY`) y usa el id de un modelo de **Tus modelos** como nombre del modelo. Una petición carga el modelo que nombra.
 
-Está desactivada hasta que la activas, solo escucha en este equipo y rechaza las páginas web salvo que las añadas a la lista. Cualquiera con la clave puede usar tus modelos desde este equipo; **Nueva clave** la sustituye.
+Está activada desde el principio a partir de la versión 0.8.0; en las anteriores la activas tú. Solo escucha en este equipo y rechaza las páginas web salvo que las añadas a la lista. Cualquiera con la clave puede usar tus modelos desde este equipo; **Nueva clave** la sustituye.
 
 ## Límites actuales
 

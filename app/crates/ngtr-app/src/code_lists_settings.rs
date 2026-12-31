@@ -1,5 +1,4 @@
-//! Settings, Code: the user's hooks and MCP servers for every project (`web/src/components/chat/hooks-settings.tsx`,
-//! `mcp-settings.tsx`), each a card of fields. The host reads and writes their files, and gives only the names of what is
+//! Settings, Code: the user's hooks and MCP servers for every project, each a card of fields. The host reads and writes their files, and gives only the names of what is
 //! secret in them.
 
 use everglass::prelude::*;

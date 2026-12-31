@@ -5,7 +5,7 @@ section: models
 order: 0
 reviewed: 2026-12-22
 sources: docs/product/local-models.md, docs/product/local-models.md#a-local-api-for-other-apps, docs/product/providers.md
-translated: f03308ded0479555
+translated: 7356d32bb3882b42
 ---
 
 Com um modelo local, o NeuralGTR responde no seu próprio computador: seus chats nunca saem dele, e tudo funciona offline. O [app para desktop](/desktop-app) baixa e roda os modelos para você com o llama.cpp.
@@ -69,9 +69,9 @@ Os modelos deles aparecem em **Já neste computador**. Para conversar pelo app e
 
 ## Usar no seu editor ou em outras ferramentas
 
-Ative **API local para outros apps** em **Configurações → Modelos → Neste computador**. Seus modelos locais passam a responder a outros programas deste computador em `http://127.0.0.1:11800/v1`, no formato da OpenAI ou da Anthropic, com uma chave que o app mostra. Copie o bloco da sua ferramenta (`OPENAI_BASE_URL` e `OPENAI_API_KEY`, ou `ANTHROPIC_BASE_URL` e `ANTHROPIC_API_KEY`) e use o id de um modelo de **Seus modelos** como nome do modelo. Um pedido carrega o modelo que ele indica.
+**API local para outros apps** fica em **Configurações → Modelos → Neste computador**. Com ela ativada, seus modelos locais respondem a outros programas deste computador em `http://127.0.0.1:11800/v1`, no formato da OpenAI ou da Anthropic, com uma chave que o app mostra. Copie o bloco da sua ferramenta (`OPENAI_BASE_URL` e `OPENAI_API_KEY`, ou `ANTHROPIC_BASE_URL` e `ANTHROPIC_API_KEY`) e use o id de um modelo de **Seus modelos** como nome do modelo. Um pedido carrega o modelo que ele indica.
 
-Ela fica desligada até você ligá-la, escuta só neste computador e recusa páginas web, a menos que você as liste. Qualquer pessoa com a chave pode usar seus modelos neste computador; **Nova chave** a substitui.
+Ela vem ativada desde o início a partir da versão 0.8.0; nas anteriores, é você quem ativa. Ela escuta só neste computador e recusa páginas web, a menos que você as liste. Qualquer pessoa com a chave pode usar seus modelos neste computador; **Nova chave** a substitui.
 
 ## Limites atuais
 

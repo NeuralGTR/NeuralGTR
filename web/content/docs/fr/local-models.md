@@ -5,7 +5,7 @@ section: models
 order: 0
 reviewed: 2026-12-22
 sources: docs/product/local-models.md, docs/product/local-models.md#a-local-api-for-other-apps, docs/product/providers.md
-translated: f03308ded0479555
+translated: 7356d32bb3882b42
 ---
 
 Avec un modèle local, NeuralGTR répond sur votre propre ordinateur : vos conversations ne le quittent jamais, et tout fonctionne hors ligne. L’[application de bureau](/desktop-app) télécharge et fait tourner les modèles pour vous avec llama.cpp.
@@ -69,9 +69,9 @@ Leurs modèles apparaissent sous **Déjà sur cet ordinateur**. Pour discuter pl
 
 ## Les utiliser dans votre éditeur ou d’autres outils
 
-Activez **API locale pour d’autres applications** dans **Paramètres → Modèles → Sur cet ordinateur**. Vos modèles locaux répondent alors aux autres programmes de cet ordinateur sur `http://127.0.0.1:11800/v1`, au format OpenAI ou Anthropic, avec une clé que l’application affiche. Copiez le bloc correspondant à votre outil (`OPENAI_BASE_URL` et `OPENAI_API_KEY`, ou `ANTHROPIC_BASE_URL` et `ANTHROPIC_API_KEY`) et utilisez l’identifiant d’un modèle de **Vos modèles** comme nom de modèle. Une requête charge le modèle qu’elle nomme.
+**API locale pour d’autres applications** se trouve dans **Paramètres → Modèles → Sur cet ordinateur**. Quand elle est activée, vos modèles locaux répondent aux autres programmes de cet ordinateur sur `http://127.0.0.1:11800/v1`, au format OpenAI ou Anthropic, avec une clé que l’application affiche. Copiez le bloc correspondant à votre outil (`OPENAI_BASE_URL` et `OPENAI_API_KEY`, ou `ANTHROPIC_BASE_URL` et `ANTHROPIC_API_KEY`) et utilisez l’identifiant d’un modèle de **Vos modèles** comme nom de modèle. Une requête charge le modèle qu’elle nomme.
 
-Elle reste désactivée tant que vous ne l’activez pas, n’écoute que sur cet ordinateur, et refuse les pages Web sauf celles que vous listez. Toute personne qui a la clé peut utiliser vos modèles depuis cet ordinateur ; **Nouvelle clé** la remplace.
+Elle est activée dès le départ depuis la version 0.8.0 ; avant, c’est à vous de l’activer. Elle n’écoute que sur cet ordinateur, et refuse les pages Web sauf celles que vous listez. Toute personne qui a la clé peut utiliser vos modèles depuis cet ordinateur ; **Nouvelle clé** la remplace.
 
 ## Limites actuelles
 

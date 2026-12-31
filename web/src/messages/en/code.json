@@ -943,7 +943,6 @@
     "start": "Start",
     "starting": "Starting the cloud computer…",
     "cancel": "Cancel",
-    "startError": "The cloud computer couldn't start. Try again.",
     "runsInCloud": "Runs in the cloud",
     "copy": "{repo} at {commit}",
     "none": "No cloud computer is running for this session, so its tools are refused. Nothing runs on this computer instead.",

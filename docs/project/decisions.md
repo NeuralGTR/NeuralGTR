@@ -4439,3 +4439,20 @@ The weekly check, two days after the last one, now with `app/browser` and the or
   program, so those weren't checked again.
 - **Comparison table:** what the others released since 2026-12-23, as far as their own notes say, changes no cell.
 - **Other repositories:** Everglass has the same patch releases. The Homebrew tap and the Chromium builds had nothing to update.
+
+## 2026-12-31: Local Anywhere and the local API are on from the start
+
+- **The owner decided that both are on by default,** and that the setup of the first start shows everything that is, each with its switch ([First run](../product/desktop.md#first-run)).
+- **Nobody gets in because of it.** Local Anywhere answers only devices that the user connected, or allowed in a dialog of the computer. The local API listens on 127.0.0.1 only and needs its key.
+- **What was chosen before holds.** Only where nothing was ever saved does the new default apply, also after an update. Settings that can't be read count as off, since they may have said no.
+- **Recommended means that it runs well,** not only that it fits: the disk needs room for it, and without a graphics card a model that reads more than 4 GB for each word isn't recommended
+  ([What is recommended](../product/local-models.md#what-is-recommended)). The limit is an estimate from what ordinary memory gives; what each mixture of experts reads is taken from its file.
+- **Windows is asked for every maker's card,** through the registry, as `nvidia-smi` knows only NVIDIA's. Before, a computer with an AMD card counted as one without.
+
+## 2026-12-31: The old desktop screens leave the website's code
+
+- **The owner decided to remove them.** The Electron app's window was the web app, so its screens (local models, plugins, the terminal, the agent's browser, automations, pairing and more) were in `web/src/components`. The Rust app draws
+  its own, and a browser never showed these.
+- **What stays in `web/`:** the browser app; Code as a browser shows it for a paired computer (`code-workspace.tsx`), with what that computer allows from afar; and `lib/` and `hooks/`, which the desktop app's host runs without a window.
+- **The words stay in the shared catalogs** where the Rust app shows them. Both tests that look for unused words now read Rust the same way (`web/src/lib/i18n/text-use.ts`).
+- **The terminal's cases** are the Rust app's own now (`app/crates/ngtr-session/tests/terminal.json`): no TypeScript is left to record them from.

@@ -1,4 +1,4 @@
-//! **Continue in Code** (`web/src/components/chat/handoff-dialog.tsx`): the project, the goal and what goes along. How it
+//! **Continue in Code**: the project, the goal and what goes along. How it
 //! goes is the host's; the goal is kept here while it is typed. **Start in Code** makes a session with a first message.
 
 use everglass::prelude::*;

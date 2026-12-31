@@ -1,5 +1,5 @@
 //! Pages of others that may talk to the app: an MCP server's app under the call that showed it, and a plugin's panel in the
-//! overview or in Settings (`web/src/components/chat/app-frame.tsx`, docs/product/desktop-core.md#pages-of-servers-and-plugins).
+//! overview or in Settings (docs/product/desktop-core.md#pages-of-servers-and-plugins).
 //! The host decides what a page's words mean (`desktop/src/app-host/frames.ts`). Here each has a frame that always names its maker,
 //! and what a page asks for is asked over it, where it can't draw. Nothing it says is believed or run here.
 

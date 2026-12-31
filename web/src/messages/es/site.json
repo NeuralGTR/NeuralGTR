@@ -448,7 +448,7 @@
           "modelsOnly": "Un navegador conectado recibe tus modelos locales y nada más: ni archivos, ni sesiones de Code, ni claves de API",
           "keepsWriting": "Bloquea el teléfono en mitad de una respuesta: tu equipo la termina y sigues leyendo donde lo dejaste",
           "twoWays": "Conéctate escaneando un código, o desde un navegador con tu cuenta iniciada una vez que lo permitas en el equipo",
-          "offUntil": "Desactivado hasta que lo actives, y cualquier dispositivo se puede quitar de nuevo con un clic"
+          "offUntil": "Nadie entra hasta que conectes o permitas un dispositivo, y puedes quitarlo de nuevo con un clic"
         }
       }
     },
@@ -753,7 +753,7 @@
       },
       "localOnMyPhone": {
         "q": "¿Puedo usar los modelos de mi equipo desde el teléfono?",
-        "a": "Sí, con Local Anywhere. Actívalo en la app de escritorio (Ajustes → Modelos → En este equipo), escanea el código con tu teléfono y los modelos de tu equipo aparecerán en el menú de modelos del teléfono. El equipo tiene que estar encendido y con NeuralGTR abierto. Los mensajes pasan por nuestro relé cifrados de extremo a extremo, así que no puede leerlos."
+        "a": "Sí, con Local Anywhere. Comprueba que está activado en la app de escritorio (Ajustes → Modelos → En este equipo), escanea el código con tu teléfono y los modelos de tu equipo aparecerán en el menú de modelos del teléfono. El equipo tiene que estar encendido y con NeuralGTR abierto. Los mensajes pasan por nuestro relé cifrados de extremo a extremo, así que no puede leerlos."
       }
     },
     "pages": {

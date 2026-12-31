@@ -943,7 +943,6 @@
     "start": "Démarrer",
     "starting": "Démarrage de l’ordinateur cloud…",
     "cancel": "Annuler",
-    "startError": "L’ordinateur cloud n’a pas pu démarrer. Réessayez.",
     "runsInCloud": "Tourne dans le cloud",
     "copy": "{repo} à {commit}",
     "none": "Aucun ordinateur cloud ne tourne pour cette session, ses outils sont donc refusés. Rien ne s’exécute sur cet ordinateur à la place.",

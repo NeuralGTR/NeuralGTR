@@ -1,5 +1,5 @@
-//! The local API for other apps (`web/src/components/chat/local-api-settings.tsx`), and the coding tools `ngtr launch`
-//! starts through it (`launch-tools-card.tsx`). Its key is asked for only to show or copy it.
+//! The local API for other apps, and the coding tools `ngtr launch`
+//! starts through it. Its key is asked for only to show or copy it.
 
 use everglass::prelude::*;
 use ngtr_chat::{ApiKeys, ApiState, ChatCommand, Extra, LocalApi};
@@ -71,6 +71,10 @@ pub(crate) struct ApiForm {
 }
 
 impl ApiForm {
+    pub fn turn(on: bool) -> Msg {
+        go(Api::Change("on", json!(on)))
+    }
+
     pub fn act(&mut self, what: Api, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         match what {
             Api::Change(name, to) => {

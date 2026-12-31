@@ -271,8 +271,7 @@
     "https": "https://",
     "theNeuralgtrSiteWhere": "Le site NeuralGTR où vous avez (ou créerez) votre compte.",
     "back": "Retour",
-    "thisComputerSKeychain": "Le trousseau de cet ordinateur n’est pas disponible, vous resterez donc connecté jusqu’à ce que vous quittiez l’application.",
-    "signedInAs": "Connecté en tant que {email}."
+    "thisComputerSKeychain": "Le trousseau de cet ordinateur n’est pas disponible, vous resterez donc connecté jusqu’à ce que vous quittiez l’application."
   },
   "linkDesktop": {
     "startFromTheApp": "Commencer depuis l’application",

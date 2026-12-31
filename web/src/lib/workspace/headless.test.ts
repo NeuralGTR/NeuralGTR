@@ -343,7 +343,7 @@ let local: LocalStatus = {
   hardware: { platform: "linux", arch: "x64", memory: 32 * 1024 ** 3, cpus: 16, gpu: { name: "RTX 4090", vram: 24 * 1024 ** 3, unified: false }, freeDisk: 212e9 },
   gateway: { url: "http://127.0.0.1:41000/v1", key: GATEWAY_KEY },
   models: [],
-  found: [{ id: "ollama:gemma4", name: "gemma4:12b", size: 7_600_000_000, app: "Ollama", engine: "llama", fit: { ...fits, level: "tight" } }],
+  found: [{ id: "ollama:gemma4", name: "gemma4:12b", size: 7_600_000_000, app: "Ollama", engine: "llama", chats: true, fit: { ...fits, level: "tight" } }],
   mlx: { available: false, installed: false, outdated: false },
   engines: { offer: { engine: "cuda-13", gpu: "RTX 4090" }, using: null, failed: null, engines: [{ name: "cuda-13", gpu: "nvidia", size: 640_000_000, installed: false, outdated: false, devices: [] }] },
   cache: { gb: 0, size: 0 },
@@ -890,7 +890,7 @@ describe("chats without a page", () => {
   });
 
   it("asks once where chats run, and starts a model on this computer in one click", async () => {
-    expect(w.state().welcome).toEqual({ pick: { kind: "get", name: "Qwen3.5 9B", size: expect.any(Number) }, working: false, error: null });
+    expect(w.state().welcome).toEqual({ pick: { kind: "get", name: "Qwen3.5 9B", size: expect.any(Number) }, missing: null, working: false, error: null });
     record("the first start");
     // Pressed twice before anything was drawn again: one download.
     const before = downloads;

@@ -1,5 +1,5 @@
-//! A project's automations: what the agent runs on a schedule while no one watches (`automations-dialog.tsx`,
-//! `automation-fields.tsx`). Schedules, time zones and dates are put in words by the app's host (`app:automations`).
+//! A project's automations: what the agent runs on a schedule while no one watches.
+//! Schedules, time zones and dates are put in words by the app's host (`app:automations`).
 
 use std::collections::{HashMap, HashSet};
 

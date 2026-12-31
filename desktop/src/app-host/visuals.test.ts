@@ -53,6 +53,9 @@ it("gives the native app what it draws", async () => {
   all.push(...over.map((ask) => ({ ask, value: visualOf(ask) })));
   expect(all.slice(-3).map((a) => a.value.kind)).toEqual(["lit", "lit", "lit"]);
   expect(visualOf({ ...ASKS[0], at: 99 }).kind).toBe("chart");
+  // The chart of the README's pictures (`readme` in app/crates/ngtr-app/src/chats_sample.rs), always the last.
+  const readme = write("chart", { type: "bar", title: "Spending by month", x: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"], series: [{ name: "Groceries", data: [412, 388, 455, 430, 401, 468] }, { name: "Eating out", data: [120, 95, 160, 140, 185, 150] }], unit: "$" });
+  all.push({ ask: readme, value: visualOf(readme) });
   await expect(JSON.stringify(all, null, 1) + "\n").toMatchFileSnapshot(path.join(import.meta.dirname, "../../../app/fixtures/visuals.json"));
 });
 

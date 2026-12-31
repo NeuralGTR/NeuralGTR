@@ -3126,5 +3126,467 @@
     }
    ]
   }
+ },
+ {
+  "ask": {
+   "kind": "chart",
+   "source": "{\"type\":\"bar\",\"title\":\"Spending by month\",\"x\":[\"Jan\",\"Feb\",\"Mar\",\"Apr\",\"May\",\"Jun\"],\"series\":[{\"name\":\"Groceries\",\"data\":[412,388,455,430,401,468]},{\"name\":\"Eating out\",\"data\":[120,95,160,140,185,150]}],\"unit\":\"$\"}"
+  },
+  "value": {
+   "kind": "chart",
+   "chart": {
+    "label": "bar",
+    "title": "Spending by month",
+    "says": "Spending by month",
+    "across": true,
+    "file": "spending-by-month",
+    "csv": ",Groceries,Eating out\nJan,412,120\nFeb,388,95\nMar,455,160\nApr,430,140\nMay,401,185\nJun,468,150",
+    "table": {
+     "head": [
+      "",
+      "Groceries",
+      "Eating out"
+     ],
+     "rows": [
+      [
+       "Jan",
+       "$412",
+       "$120"
+      ],
+      [
+       "Feb",
+       "$388",
+       "$95"
+      ],
+      [
+       "Mar",
+       "$455",
+       "$160"
+      ],
+      [
+       "Apr",
+       "$430",
+       "$140"
+      ],
+      [
+       "May",
+       "$401",
+       "$185"
+      ],
+      [
+       "Jun",
+       "$468",
+       "$150"
+      ]
+     ]
+    },
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 300\" font-family=\"system-ui, sans-serif\"><path d=\"M50,270L620,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"42\" y=\"274\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">$0</text><path d=\"M50,218.8L620,218.8\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"42\" y=\"222.8\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">$100</text><path d=\"M50,167.6L620,167.6\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"42\" y=\"171.6\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">$200</text><path d=\"M50,116.4L620,116.4\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"42\" y=\"120.4\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">$300</text><path d=\"M50,65.19999999999999L620,65.19999999999999\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"42\" y=\"69.19999999999999\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">$400</text><path d=\"M50,14L620,14\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"42\" y=\"18\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">$500</text><path d=\"M50,270L620,270\" fill=\"none\" stroke=\"var(--muted)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\" opacity=\"0.6\"/><text x=\"97.5\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Jan</text><text x=\"192.5\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Feb</text><text x=\"287.5\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Mar</text><text x=\"382.5\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Apr</text><text x=\"477.5\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">May</text><text x=\"572.5\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Jun</text><path d=\"M60.449999999999996,270V63.05600000000001Q60.449999999999996,59.05600000000001 64.44999999999999,59.05600000000001H92.5Q96.5,59.05600000000001 96.5,63.05600000000001V270Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M98.5,270V212.56Q98.5,208.56 102.5,208.56H130.55Q134.55,208.56 134.55,212.56V270Z\" fill=\"var(--series-1)\" opacity=\"1\"/><path d=\"M155.45,270V75.344Q155.45,71.344 159.45,71.344H187.5Q191.5,71.344 191.5,75.344V270Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M193.5,270V225.36Q193.5,221.36 197.5,221.36H225.55Q229.55,221.36 229.55,225.36V270Z\" fill=\"var(--series-1)\" opacity=\"1\"/><path d=\"M250.45,270V41.03999999999999Q250.45,37.03999999999999 254.45,37.03999999999999H282.5Q286.5,37.03999999999999 286.5,41.03999999999999V270Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M288.5,270V192.07999999999998Q288.5,188.07999999999998 292.5,188.07999999999998H320.55Q324.55,188.07999999999998 324.55,192.07999999999998V270Z\" fill=\"var(--series-1)\" opacity=\"1\"/><path d=\"M345.45,270V53.84Q345.45,49.84 349.45,49.84H377.5Q381.5,49.84 381.5,53.84V270Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M383.5,270V202.32Q383.5,198.32 387.5,198.32H415.55Q419.55,198.32 419.55,202.32V270Z\" fill=\"var(--series-1)\" opacity=\"1\"/><path d=\"M440.45,270V68.68799999999999Q440.45,64.68799999999999 444.45,64.68799999999999H472.5Q476.5,64.68799999999999 476.5,68.68799999999999V270Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M478.5,270V179.28Q478.5,175.28 482.5,175.28H510.54999999999995Q514.55,175.28 514.55,179.28V270Z\" fill=\"var(--series-1)\" opacity=\"1\"/><path d=\"M535.45,270V34.383999999999986Q535.45,30.383999999999986 539.45,30.383999999999986H567.5Q571.5,30.383999999999986 571.5,34.383999999999986V270Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M573.5,270V197.2Q573.5,193.2 577.5,193.2H605.55Q609.55,193.2 609.55,197.2V270Z\" fill=\"var(--series-1)\" opacity=\"1\"/></svg>",
+    "legend": [
+     {
+      "name": "Groceries",
+      "ink": 0
+     },
+     {
+      "name": "Eating out",
+      "ink": 1
+     }
+    ],
+    "shapes": [
+     {
+      "kind": "path",
+      "d": "M50,270L620,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 42,
+      "y": 274,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "$0"
+     },
+     {
+      "kind": "path",
+      "d": "M50,218.8L620,218.8",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 42,
+      "y": 222.8,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "$100"
+     },
+     {
+      "kind": "path",
+      "d": "M50,167.6L620,167.6",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 42,
+      "y": 171.6,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "$200"
+     },
+     {
+      "kind": "path",
+      "d": "M50,116.4L620,116.4",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 42,
+      "y": 120.4,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "$300"
+     },
+     {
+      "kind": "path",
+      "d": "M50,65.19999999999999L620,65.19999999999999",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 42,
+      "y": 69.19999999999999,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "$400"
+     },
+     {
+      "kind": "path",
+      "d": "M50,14L620,14",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 42,
+      "y": 18,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "$500"
+     },
+     {
+      "kind": "path",
+      "d": "M50,270L620,270",
+      "stroke": "muted",
+      "width": 1,
+      "opacity": 0.6
+     },
+     {
+      "kind": "words",
+      "x": 97.5,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Jan",
+      "whole": "Jan"
+     },
+     {
+      "kind": "words",
+      "x": 192.5,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Feb",
+      "whole": "Feb"
+     },
+     {
+      "kind": "words",
+      "x": 287.5,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Mar",
+      "whole": "Mar"
+     },
+     {
+      "kind": "words",
+      "x": 382.5,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Apr",
+      "whole": "Apr"
+     },
+     {
+      "kind": "words",
+      "x": 477.5,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "May",
+      "whole": "May"
+     },
+     {
+      "kind": "words",
+      "x": 572.5,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Jun",
+      "whole": "Jun"
+     },
+     {
+      "kind": "path",
+      "d": "M60.449999999999996,270V63.05600000000001Q60.449999999999996,59.05600000000001 64.44999999999999,59.05600000000001H92.5Q96.5,59.05600000000001 96.5,63.05600000000001V270Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M98.5,270V212.56Q98.5,208.56 102.5,208.56H130.55Q134.55,208.56 134.55,212.56V270Z",
+      "fill": 1,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M155.45,270V75.344Q155.45,71.344 159.45,71.344H187.5Q191.5,71.344 191.5,75.344V270Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M193.5,270V225.36Q193.5,221.36 197.5,221.36H225.55Q229.55,221.36 229.55,225.36V270Z",
+      "fill": 1,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M250.45,270V41.03999999999999Q250.45,37.03999999999999 254.45,37.03999999999999H282.5Q286.5,37.03999999999999 286.5,41.03999999999999V270Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M288.5,270V192.07999999999998Q288.5,188.07999999999998 292.5,188.07999999999998H320.55Q324.55,188.07999999999998 324.55,192.07999999999998V270Z",
+      "fill": 1,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M345.45,270V53.84Q345.45,49.84 349.45,49.84H377.5Q381.5,49.84 381.5,53.84V270Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M383.5,270V202.32Q383.5,198.32 387.5,198.32H415.55Q419.55,198.32 419.55,202.32V270Z",
+      "fill": 1,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M440.45,270V68.68799999999999Q440.45,64.68799999999999 444.45,64.68799999999999H472.5Q476.5,64.68799999999999 476.5,68.68799999999999V270Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M478.5,270V179.28Q478.5,175.28 482.5,175.28H510.54999999999995Q514.55,175.28 514.55,179.28V270Z",
+      "fill": 1,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M535.45,270V34.383999999999986Q535.45,30.383999999999986 539.45,30.383999999999986H567.5Q571.5,30.383999999999986 571.5,34.383999999999986V270Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M573.5,270V197.2Q573.5,193.2 577.5,193.2H605.55Q609.55,193.2 609.55,197.2V270Z",
+      "fill": 1,
+      "opacity": 1
+     }
+    ],
+    "areas": [
+     {
+      "d": "M50,14h95v256h-95Z",
+      "box": {
+       "x": 50,
+       "y": 14,
+       "width": 95,
+       "height": 256
+      },
+      "at": 0,
+      "tip": {
+       "x": 97.5,
+       "y": 164.52800000000002,
+       "title": "Jan",
+       "rows": [
+        {
+         "name": "Groceries",
+         "value": "$412",
+         "ink": 0
+        },
+        {
+         "name": "Eating out",
+         "value": "$120",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M145,14h95v256h-95Z",
+      "box": {
+       "x": 145,
+       "y": 14,
+       "width": 95,
+       "height": 256
+      },
+      "at": 1,
+      "tip": {
+       "x": 192.5,
+       "y": 170.672,
+       "title": "Feb",
+       "rows": [
+        {
+         "name": "Groceries",
+         "value": "$388",
+         "ink": 0
+        },
+        {
+         "name": "Eating out",
+         "value": "$95",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M240,14h95v256h-95Z",
+      "box": {
+       "x": 240,
+       "y": 14,
+       "width": 95,
+       "height": 256
+      },
+      "at": 2,
+      "tip": {
+       "x": 287.5,
+       "y": 153.51999999999998,
+       "title": "Mar",
+       "rows": [
+        {
+         "name": "Groceries",
+         "value": "$455",
+         "ink": 0
+        },
+        {
+         "name": "Eating out",
+         "value": "$160",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M335,14h95v256h-95Z",
+      "box": {
+       "x": 335,
+       "y": 14,
+       "width": 95,
+       "height": 256
+      },
+      "at": 3,
+      "tip": {
+       "x": 382.5,
+       "y": 159.92000000000002,
+       "title": "Apr",
+       "rows": [
+        {
+         "name": "Groceries",
+         "value": "$430",
+         "ink": 0
+        },
+        {
+         "name": "Eating out",
+         "value": "$140",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M430,14h95v256h-95Z",
+      "box": {
+       "x": 430,
+       "y": 14,
+       "width": 95,
+       "height": 256
+      },
+      "at": 4,
+      "tip": {
+       "x": 477.5,
+       "y": 167.344,
+       "title": "May",
+       "rows": [
+        {
+         "name": "Groceries",
+         "value": "$401",
+         "ink": 0
+        },
+        {
+         "name": "Eating out",
+         "value": "$185",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M525,14h95v256h-95Z",
+      "box": {
+       "x": 525,
+       "y": 14,
+       "width": 95,
+       "height": 256
+      },
+      "at": 5,
+      "tip": {
+       "x": 572.5,
+       "y": 150.192,
+       "title": "Jun",
+       "rows": [
+        {
+         "name": "Groceries",
+         "value": "$468",
+         "ink": 0
+        },
+        {
+         "name": "Eating out",
+         "value": "$150",
+         "ink": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
  }
 ]

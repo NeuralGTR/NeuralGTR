@@ -1,8 +1,7 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import dynamic from "next/dynamic";
-import { useEffect, useState, type KeyboardEvent, type ReactNode, useSyncExternalStore } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import {
@@ -29,16 +28,14 @@ import { isMediaTool, mediaFileName } from "@/lib/media/media";
 import { formatCost, replyUsageNote } from "@/lib/chat/chat-usage";
 import { linkCitations, stripCitations } from "@/lib/search/citations";
 import type { ReadProgress } from "@/lib/chat/sse";
-import { desktopCall } from "@/lib/desktop/desktop-bridge";
-import { sendChoice } from "@/lib/visuals/choices";
 import { modelWarm, waitStage } from "@/lib/chat/wait-status";
-import { isLocalLabel, localReady, onLocalStates } from "@/lib/models/local-label";
+import { isLocalLabel } from "@/lib/models/local-label";
 import type { ChatMessage, MemoryChange } from "@/types/chat";
 
 import { AttachmentChip } from "./attachment-chip";
 import { LongText, Quoted } from "./long-text";
 import { Markdown } from "./markdown";
-import type { McpAppPlace } from "./mcp-app";
+import { McpAppNote } from "./mcp-app-note";
 import { SearchSources, SourceList } from "./search-sources";
 
 interface MessageBubbleProps {
@@ -129,20 +126,14 @@ export function ToolRuns({ runs }: { runs: ToolRunMessage[] }) {
   );
 }
 
-const McpApp = dynamic(() => import("./mcp-app").then((m) => m.McpApp), { ssr: false });
-
-/** An MCP app in a chat (docs/product/code.md#mcp-apps): the desktop app asks about its calls, and a message it asks for goes out as the user's. */
-const CHAT_PLACE = (name: string): McpAppPlace => ({ project: "@chats", call: (tool, args) => desktopCall("chat:mcp-app-call", { name, tool, args }), say: sendChoice });
-
 /** Python GTR wrote and the browser ran, or a computer-access call the desktop app ran; the output went back to the model. */
 function CodeRunCard({ run }: { run: NonNullable<ChatMessage["codeRun"]> }) {
   const t = useTranslations("chat.messageBubble");
   if (run.tool && run.app) {
-    const { args, ...app } = run.app;
     return (
       <div className="flex flex-col gap-1">
         <ComputerRunCard run={run} />
-        <McpApp name={run.tool} args={args} app={app} place={CHAT_PLACE(run.tool)} />
+        <McpAppNote server={run.app.server} />
       </div>
     );
   }
@@ -600,10 +591,7 @@ export function WaitLine({ provider, files, quiet, retry, reading, warm: answere
   const tr = useTranslations("chat.messageBubble");
   const [start] = useState(() => Date.now());
   // Whether the model was ready when this reply was asked for: it answered a moment ago (our GPU on, a local one loaded).
-  const [answeredLately] = useState(() => answered || (provider ? isLocalLabel(provider) && modelWarm(start, provider) : modelWarm(start)));
-  // The desktop app knows whether a local model is loaded, whoever used it last (a chat, Code, another app).
-  const ready = useSyncExternalStore(onLocalStates, () => localReady(provider), () => undefined);
-  const warm = ready ?? answeredLately;
+  const [warm] = useState(() => answered || (provider ? isLocalLabel(provider) && modelWarm(start, provider) : modelWarm(start)));
   const [now, setNow] = useState(start);
   useEffect(() => {
     if (quiet) return;

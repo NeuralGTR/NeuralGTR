@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { localConnectionId } from "./local-label";
-import { firstRunPick, localGone, localModelOf, localToLoad, startLocalModel, takeStartedModel, withLocalConnections, type FoundModel, type LocalModel, type LocalStatus, type Suggestion } from "./local-models";
+import { firstRunMissing, firstRunPick, localGone, localModelOf, localToLoad, startLocalModel, takeStartedModel, withLocalConnections, type FoundModel, type LocalModel, type LocalStatus, type Suggestion } from "./local-models";
 import { decodeDeviceConnections, encodeDeviceConnections, externalModelId, normalizeConnection, type DeviceConnection } from "./providers";
 
 const model = (id: string, running: LocalModel["running"]): LocalModel => ({
@@ -114,7 +114,7 @@ describe("the first run's one click", () => {
     download: { status: "idle" },
     ...over,
   });
-  const other = (id: string, size: number, level: "fits" | "too-big"): FoundModel => ({ id, name: id, size, app: "Ollama", engine: "llama", fit: fit(level) });
+  const other = (id: string, size: number, level: "fits" | "too-big"): FoundModel => ({ id, name: id, size, app: "Ollama", engine: "llama", chats: true, fit: fit(level) });
   const big = { ...model("big", null), fit: fit("too-big") };
 
   it.each<[string, LocalStatus | null, ReturnType<typeof firstRunPick>]>([
@@ -126,11 +126,22 @@ describe("the first run's one click", () => {
       status({ found: [other("small", 1e9, "fits"), other("large", 5e9, "fits"), other("huge", 40e9, "too-big"), { ...other("apple", 6e9, "fits"), engine: "mlx" }] }),
       { kind: "use", found: "large", name: "large" },
     ],
+    ["passes over what another app has only for search", status({ found: [{ ...other("embeds", 1e9, "fits"), chats: false }] }), { kind: "get", repo: "best", name: "best", size: 5e9 }],
+    ["never starts one that only speaks or transcribes", status({ models: [{ ...model("voice", null), offered: false }] }), { kind: "get", repo: "best", name: "best", size: 5e9 }],
     ["does nothing without llama-server", status({ server: null }), null],
     ["does nothing while a download runs", status({ download: { status: "preparing", id: 1, label: "x" } }), null],
     ["does nothing when no model fits", status({ suggestions: [sug("small", false)] }), null],
     ["does nothing outside the desktop app", null, null],
   ])("%s", (_name, s, want) => expect(firstRunPick(s)).toEqual(want));
+
+  const short = { ...sug("best", false), fit: { ...fit("fits"), diskShort: true } };
+  it.each<[string, LocalStatus | null, ReturnType<typeof firstRunMissing>]>([
+    ["nothing while there is a pick", status({}), null],
+    ["memory", status({ suggestions: [{ ...sug("small", false), fit: fit("too-big") }] }), "memory"],
+    ["disk, when only that is short", status({ suggestions: [short] }), "disk"],
+    ["nothing while a download runs", status({ suggestions: [short], download: { status: "preparing", id: 1, label: "x" } }), null],
+    ["nothing before anything is known", null, null],
+  ])("says what is missing: %s", (_name, s, want) => expect(firstRunMissing(s)).toBe(want));
 });
 
 describe("the chosen local model", () => {

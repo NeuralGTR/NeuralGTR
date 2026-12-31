@@ -943,7 +943,6 @@
     "start": "Starten",
     "starting": "Cloud-Computer wird gestartet…",
     "cancel": "Abbrechen",
-    "startError": "Der Cloud-Computer konnte nicht starten. Versuch es noch einmal.",
     "runsInCloud": "Läuft in der Cloud",
     "copy": "{repo} bei {commit}",
     "none": "Für diese Sitzung läuft kein Cloud-Computer, daher werden ihre Tools abgelehnt. Stattdessen läuft nichts auf diesem Computer.",

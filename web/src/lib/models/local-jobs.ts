@@ -10,7 +10,7 @@ export type Decision =
 /** What a Hugging Face search looks for; it has no task for decision models, so those are only recommended (`SPECIALISTS`). */
 export type SearchJob = Exclude<LocalJob, "decide">;
 
-/** The jobs a model can be tried at on its own (components/chat/local-model-try.tsx). */
+/** The jobs a model can be tried at on its own (app/crates/ngtr-app/src/speech_trial.rs). */
 export type SpecialistJob = Exclude<LocalJob, "chat">;
 
 export interface Specialist {

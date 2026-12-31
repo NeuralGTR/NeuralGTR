@@ -1,4 +1,4 @@
-//! Importing Safetensors weights (`web/src/components/chat/local-import.tsx`): a model of Hugging Face or a folder
+//! Importing Safetensors weights: a model of Hugging Face or a folder
 //! becomes one in the list. The host reads, converts and shrinks it; its `local_import` says how far it is.
 
 use everglass::prelude::*;

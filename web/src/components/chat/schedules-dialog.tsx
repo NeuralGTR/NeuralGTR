@@ -3,9 +3,7 @@
 import { useFormatter, useTranslations } from "next-intl";
 import { useState } from "react";
 
-import { DesktopSignIn } from "@/components/account/desktop-sign-in";
 import { Modal } from "@/components/ui/modal";
-import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import type { Schedules } from "@/hooks/use-schedules";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { createId } from "@/lib/chat/conversation-store";
@@ -30,8 +28,6 @@ interface SchedulesDialogProps {
   open: boolean;
   onClose: () => void;
   schedules: Schedules;
-  /** NeuralGTR Desktop with no account to show: the dialog offers signing in (or says the service isn't answering) instead of the list. */
-  signedOut?: boolean;
   models: ModelInfo[];
   /** The user's per-model options: their aliases name the models here as everywhere else. */
   modelOptions?: Record<string, ModelOptions>;
@@ -54,43 +50,8 @@ export function SchedulesDialog(props: SchedulesDialogProps) {
   const t = useTranslations("chat.schedulesDialog");
   return (
     <Modal open={props.open} onClose={props.onClose} title={t("scheduledChats")} className="w-[min(36rem,calc(100vw-2rem))]">
-      {props.open && (props.signedOut ? <SignInFirst /> : <SchedulesBody {...props} />)}
+      {props.open && <SchedulesBody {...props} />}
     </Modal>
-  );
-}
-
-/** Scheduled chats run on the account's server, so they keep going while the computer is off: sign in first. */
-function SignInFirst() {
-  const t = useTranslations("chat.schedulesDialog");
-  const desktop = useDesktopAccount();
-  const [signingIn, setSigningIn] = useState(false);
-  // Signed in, but the service didn't say who (the account menu says so too): another sign-in wouldn't help.
-  if (desktop.account?.status === "signed-in") {
-    return (
-      <p role="status" className="px-6 pt-2 pb-6 text-sm leading-6 text-muted">
-        {t("serviceUnavailable", { host: new URL(desktop.account.server).host })}
-      </p>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-4 px-6 pt-2 pb-6">
-      <p className="text-sm leading-6 text-muted">
-        {t("askTheSameThing")}
-      </p>
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => {
-            if (desktop.account?.server && desktop.account.status === "signed-out") void desktop.signIn();
-            setSigningIn(true);
-          }}
-          className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:opacity-90"
-        >
-          {t("signIn")}
-        </button>
-      </div>
-      <DesktopSignIn open={signingIn} onClose={() => setSigningIn(false)} desktop={desktop} />
-    </div>
   );
 }
 

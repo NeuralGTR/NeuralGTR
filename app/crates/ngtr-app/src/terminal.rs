@@ -1,4 +1,4 @@
-//! The project's terminal, in the panel at the right (docs/product/code.md#terminal; `terminal-panel.tsx`): one command a
+//! The project's terminal, in the panel at the right (docs/product/code.md#terminal): one command a
 //! line, and a full-screen program (vim, top) as its screen, which gets every key.
 
 use std::collections::HashMap;

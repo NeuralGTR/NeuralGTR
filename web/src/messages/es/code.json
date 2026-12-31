@@ -943,7 +943,6 @@
     "start": "Iniciar",
     "starting": "Iniciando el equipo en la nube…",
     "cancel": "Cancelar",
-    "startError": "El equipo en la nube no pudo iniciarse. Vuelve a intentarlo.",
     "runsInCloud": "Se ejecuta en la nube",
     "copy": "{repo} en {commit}",
     "none": "No hay ningún equipo en la nube funcionando para esta sesión, así que sus herramientas se rechazan. No se ejecuta nada en este equipo en su lugar.",

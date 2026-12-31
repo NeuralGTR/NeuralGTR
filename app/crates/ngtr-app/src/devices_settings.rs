@@ -1,5 +1,5 @@
-//! Settings, Code: the browser extension (`web/src/components/chat/browser-extension-settings.tsx`) and paired phones and
-//! browsers (`phones-settings.tsx`). The host holds the links and their keys; this only shows how they are and asks.
+//! Settings, Code: the browser extension and paired phones and
+//! browsers. The host holds the links and their keys; this only shows how they are and asks.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 

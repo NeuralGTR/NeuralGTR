@@ -183,7 +183,7 @@ impl Paper<'_> {
         }
     }
 
-    /// `MarkdownPicture` in `text-preview.tsx`: one that isn't there, or is on the web, is only named.
+    /// The pictures of a line: one that isn't there, or is on the web, is only named.
     fn pictures(&self, all: &[(&str, &str)]) -> El<Msg> {
         let one = |(src, alt): &(&str, &str)| match self.how.pictures.get(*src) {
             Some(d) => d.in_line(d.show().label((*alt).to_owned())).justify(Justify::Start),

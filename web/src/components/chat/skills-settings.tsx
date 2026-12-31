@@ -1,22 +1,20 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 import { SkillEditor } from "@/components/code/skills-panel";
 import { DownloadIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
-import { BUILT_IN_SKILLS, type BuiltInSkill, type SkillInfo } from "@/lib/agent/commands";
-import { deleteSkill, exportSkill, getSkill, importSkill, saveSkill, type SkillDraft } from "@/lib/agent/sessions";
+import type { BuiltInSkill, SkillInfo } from "@/lib/agent/commands";
+import type { SkillDraft } from "@/lib/agent/sessions";
 import { onSkillsOff, setSkillOff, skillsOff } from "@/lib/agent/skill-settings";
 import { draftSkill } from "@/lib/chat/api-client";
 import { downloadFile } from "@/lib/chat/chat-export";
-import { desktopCall, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { browserSkills, deleteBrowserSkill, onBrowserSkills, parseSkillMarkdown, saveBrowserSkill, skillMarkdown } from "@/lib/tools/skill-store";
 import { CHAT_SKILLS } from "@/lib/tools/skill-tools";
 import type { ChatSettings } from "@/types/chat";
 
 import { Row, Switch, secondaryBtn } from "./settings-controls";
-import { SkillCatalogs } from "./skill-catalogs-settings";
 
 const offKey = () => [...skillsOff()].sort().join("\n");
 const browserKey = () => JSON.stringify(browserSkills());
@@ -24,18 +22,15 @@ const iconBtn = "flex size-9 shrink-0 items-center justify-center rounded-full t
 
 /**
  * Settings → Skills (docs/product/web.md#skills): skills in chats on or off, your own skills (made, edited,
- * imported and exported here), and every built-in skill with an on/off switch. In NeuralGTR Desktop your skills
- * are the folders in ~/.neuralgtr/skills, shared with Code; in a browser they are kept in this browser.
+ * imported and exported here), and every built-in skill with an on/off switch. They are kept in this browser.
  * Project skills are managed in Code (Inspector → Skills).
  */
 export function SkillsSettings({ settings, set }: { settings: ChatSettings; set: <K extends keyof ChatSettings>(key: K, value: ChatSettings[K]) => void }) {
   const t = useTranslations("settings.skills");
   const code = useTranslations("code.skillsPanel");
-  const desktop = useDesktopBridge();
   const offText = useSyncExternalStore(onSkillsOff, offKey, () => "");
   const off = new Set(offText ? offText.split("\n") : []);
   const browserText = useSyncExternalStore(onBrowserSkills, browserKey, () => "[]");
-  const [desktopOwn, setDesktopOwn] = useState<SkillInfo[]>([]);
   const [draft, setDraft] = useState<SkillDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -43,25 +38,7 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
   // AI writes skills on the helper model when one is set (Settings → Models), else the chat model.
   const model = settings.helperModel || settings.model;
 
-  const fetchOwn = useCallback(
-    () =>
-      desktop
-        ? desktopCall<{ skills: SkillInfo[] }>("code:custom", {}).then((r) => r.skills.filter((s) => s.source === "user"), () => [] as SkillInfo[])
-        : Promise.resolve([] as SkillInfo[]),
-    [desktop],
-  );
-  const reload = useCallback(async () => setDesktopOwn(await fetchOwn()), [fetchOwn]);
-  useEffect(() => {
-    let live = true;
-    void fetchOwn().then((list) => live && setDesktopOwn(list));
-    return () => {
-      live = false;
-    };
-  }, [fetchOwn]);
-
-  const own: SkillInfo[] = desktop
-    ? desktopOwn
-    : (JSON.parse(browserText) as { name: string; description: string }[]).map((s) => ({ name: s.name, description: s.description, source: "user" as const }));
+  const own: SkillInfo[] = (JSON.parse(browserText) as { name: string; description: string }[]).map((s) => ({ name: s.name, description: s.description, source: "user" as const }));
   const replaced = new Set(own.map((s) => s.name));
 
   const run = async (fn: () => Promise<string | null | void> | string | null | void) => {
@@ -70,40 +47,32 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
     try {
       const msg = await fn();
       if (msg) setNote(msg);
-      await reload();
     } catch (e) {
-      setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Tool)?Error: /, "") : String(e));
+      setError(e instanceof Error ? e.message : String(e));
     }
   };
 
   const edit = (s: SkillInfo) =>
-    run(async () => {
-      if (desktop) {
-        const full = await getSkill(undefined, s.name);
-        setDraft({ scope: "user", name: full.name, description: full.description, body: full.body, previous: full.name });
-      } else {
-        const b = browserSkills().find((x) => x.name === s.name);
-        if (b) setDraft({ scope: "user", ...b, previous: b.name });
-      }
+    run(() => {
+      const b = browserSkills().find((x) => x.name === s.name);
+      if (b) setDraft({ scope: "user", ...b, previous: b.name });
     });
   const customize = (b: BuiltInSkill) => setDraft({ scope: "user", name: b.name, description: b.description, body: b.body });
   const save = (d: SkillDraft) =>
-    run(async () => {
-      const name = desktop ? (await saveSkill(undefined, { ...d, scope: "user" })).name : saveBrowserSkill(d);
+    run(() => {
+      const name = saveBrowserSkill(d);
       setDraft(null);
       return code("saved", { name: `/${name}` });
     });
   const remove = (s: SkillInfo) => {
     if (!window.confirm(t("confirmDelete", { name: s.name }))) return;
-    void run(async () => {
-      if (desktop) await deleteSkill(undefined, s.name, "user");
-      else deleteBrowserSkill(s.name);
+    void run(() => {
+      deleteBrowserSkill(s.name);
       return t("deleted", { name: s.name });
     });
   };
   const exportOne = (s: SkillInfo) =>
-    run(async () => {
-      if (desktop) return (await exportSkill(undefined, s.name)) ? t("exported", { name: s.name }) : null;
+    run(() => {
       const b = browserSkills().find((x) => x.name === s.name);
       if (b) downloadFile(`${b.name}.SKILL.md`, skillMarkdown(b), "text/markdown");
     });
@@ -153,11 +122,7 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
 
       <Row
         title={t("yourSkills")}
-        hint={
-          desktop
-            ? t("usedInChatsAnd")
-            : t("usedInYourChats")
-        }
+        hint={t("usedInYourChats")}
         stack
       >
         <div className="flex flex-wrap gap-2">
@@ -168,33 +133,20 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
           >
             <PlusIcon size={15} /> {t("newSkill")}
           </button>
-          {desktop ? (
-            <>
-              <button type="button" onClick={() => void run(async () => ((await importSkill(undefined, "user", "zip")) ? code("imported") : null))} className={secondaryBtn}>
-                {t("importZip")}
-              </button>
-              <button type="button" onClick={() => void run(async () => ((await importSkill(undefined, "user", "folder")) ? code("imported") : null))} className={secondaryBtn}>
-                {t("importFolder")}
-              </button>
-            </>
-          ) : (
-            <>
-              <button type="button" onClick={() => fileInput.current?.click()} className={secondaryBtn}>
-                {t("importSkillMd")}
-              </button>
-              <input
-                ref={fileInput}
-                type="file"
-                accept=".md,text/markdown"
-                hidden
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void importFile(f);
-                }}
-              />
-            </>
-          )}
+          <button type="button" onClick={() => fileInput.current?.click()} className={secondaryBtn}>
+            {t("importSkillMd")}
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".md,text/markdown"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void importFile(f);
+            }}
+          />
         </div>
         {(error || note) && (
           <p role="status" className={`text-sm ${error ? "text-danger" : "text-muted"}`}>
@@ -212,7 +164,7 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
                 <button type="button" onClick={() => void edit(s)} aria-label={t("edit", { name: s.name })} title={t("edit2")} className={iconBtn}>
                   <EditIcon size={15} />
                 </button>
-                <button type="button" onClick={() => void exportOne(s)} aria-label={t("export", { name: s.name })} title={desktop ? t("exportAsZip") : t("downloadSkillMd")} className={iconBtn}>
+                <button type="button" onClick={() => void exportOne(s)} aria-label={t("export", { name: s.name })} title={t("downloadSkillMd")} className={iconBtn}>
                   <DownloadIcon size={15} />
                 </button>
                 <button type="button" onClick={() => remove(s)} aria-label={t("delete", { name: s.name })} title={t("delete2")} className={`${iconBtn} hover:text-danger`}>
@@ -229,16 +181,9 @@ export function SkillsSettings({ settings, set }: { settings: ChatSettings; set:
         )}
       </Row>
 
-      {desktop && <SkillCatalogs onChange={() => void reload()} />}
-
       <Row title={t("builtInForChats")} hint={t("turnAnyOffOr")} stack>
         {builtInRows(CHAT_SKILLS)}
       </Row>
-      {desktop && (
-        <Row title={t("builtInForCode")} hint={t("usedInEveryCode")} stack>
-          {builtInRows(BUILT_IN_SKILLS)}
-        </Row>
-      )}
     </>
   );
 }

@@ -75,29 +75,22 @@ describe("screen control tools", () => {
     const base = { computer: true, webSearch: false, autoSearch: false, research: false, memory: false, privateOrShared: false, seesScreen: true };
     expect(set(base).screen).toBe(false);
     expect(await screen.screenControlOn()).toBe(true);
-    expect(await screen.screenControlOn()).toBe(true);
-    expect(call).toHaveBeenCalledTimes(1);
     expect(set(base).screen).toBe(true);
     expect(set({ ...base, computer: false }).screen).toBe(false);
     expect(set({ ...base, seesScreen: false }).screen).toBe(false);
   });
 
-  it("follow Settings: turning screen control off or on there applies to the next chat without asking again", async () => {
-    let saved = { ask: false, access: "allowed" };
-    const call = vi.fn(async (channel: string, arg: unknown) => {
-      if (channel === "screen:status") return { ok: true, value: { enabled: true, installed: true } };
-      if (channel === "screen:set-settings") return { ok: true, value: (saved = arg as typeof saved) };
-      return { ok: false, error: "no" };
-    });
+  it("follow Settings: turning screen control off or on there applies to the next chat", async () => {
+    let enabled = true;
+    const call = vi.fn(async (channel: string) => (channel === "screen:status" ? { ok: true, value: { enabled } } : { ok: false, error: "no" }));
     vi.stubGlobal("window", { neuralgtrDesktop: { call, on: () => () => {} } });
     const screen = await screenModule();
-    expect(await screen.readScreenStatus()).toEqual({ enabled: true, installed: true });
-    await screen.saveScreenSettings({ ask: false, access: "denied" });
-    expect(saved.access).toBe("denied");
-    expect(await screen.screenControlOn()).toBe(false);
-    await screen.saveScreenSettings({ ask: false, access: "allowed" });
     expect(await screen.screenControlOn()).toBe(true);
-    expect(call.mock.calls.filter(([c]) => c === "screen:status")).toHaveLength(1);
+    enabled = false;
+    expect(await screen.screenControlOn()).toBe(false);
+    expect(screen.screenControlKnown()).toBe(false);
+    enabled = true;
+    expect(await screen.screenControlOn()).toBe(true);
   });
 
   it("stay off when the desktop app says off, errors, or isn't there (the web app, ngtr)", async () => {

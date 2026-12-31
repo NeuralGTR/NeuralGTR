@@ -125,7 +125,7 @@ export const APP_SANDBOX = "allow-scripts allow-forms";
 /**
  * The frame's document: our doctype and policy first, then the server's page. The policy is in force before any of the
  * page is read, and a later policy of the page's own can only take more away. A page without colours of its own follows
- * the app's theme: the frame's colour scheme is the app's (app-frame.tsx).
+ * the app's theme: the frame's colour scheme is the app's.
  */
 export const appDocument = (page: AppPage): string =>
   `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="${appPolicy(page.domains)}"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark">${page.html}`;

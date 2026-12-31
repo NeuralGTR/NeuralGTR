@@ -106,11 +106,29 @@ describe("Local Anywhere in the main process", () => {
   it.each([["anywhere:get"], ["anywhere:set"], ["phone:pair"], ["phone:list"], ["phone:remove"]])("refuses %s from another page", async (channel) => {
     const call = await launch();
     await expect(call(channel, { on: true }, "https://evil.example/")).rejects.toThrow("Not allowed.");
+    expect((await call("anywhere:get")).value).toEqual({ on: true, awake: false, trust: "ask" });
+  });
+
+  it("is on from the first start, lets nobody in unasked, and keeps nothing running for nobody", async () => {
+    await launch();
+    expect(await lobby("models")).toBe(null);
+    expect(e.asked).toHaveLength(1);
+    expect(work?.sharing ?? false).toBe(false);
+  });
+
+  it.each([
+    ["off", '{"on":false}'],
+    ["nothing about it", "{}"],
+    ["what can't be read", "{"],
+  ])("stays off when its file says %s", async (_name, text) => {
+    writeFileSync(path.join(e.userData, "local-anywhere.json"), text);
+    const call = await launch();
     expect((await call("anywhere:get")).value).toEqual({ on: false, awake: false, trust: "ask" });
   });
 
-  it("is off until turned on: no pairing, no joins, and a question is never shown", async () => {
+  it("turned off: no pairing, no joins, and a question is never shown", async () => {
     const call = await launch();
+    await call("anywhere:set", { on: false });
     expect(await call("phone:pair", { relay: "https://r.test", use: "models" })).toMatchObject({ ok: false });
     expect(await lobby("models")).toBe(null);
     expect(e.asked).toEqual([]);
@@ -194,7 +212,7 @@ describe("Local Anywhere in the main process", () => {
   it.each([[{ on: "yes" }], [{ trust: "full" }], [null], [{ awake: 1 }]])("takes only plain settings (%o)", async (bad) => {
     const call = await launch();
     await call("anywhere:set", bad);
-    expect((await call("anywhere:get")).value).toEqual({ on: false, awake: false, trust: "ask" });
+    expect((await call("anywhere:get")).value).toEqual({ on: true, awake: false, trust: "ask" });
   });
 });
 

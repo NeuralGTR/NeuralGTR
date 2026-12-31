@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img alt="NeuralGTR Desktop in use: a chart from a model on this computer, the model picker, a web search answer with sources, Code fixing two failing tests, and Settings → Models" src="docs/images/demo.gif" width="100%">
+  <img alt="NeuralGTR Desktop in use: a chart from a model on this computer, the model picker, the changes of a Code session, and Settings → Models" src="docs/images/demo.gif" width="100%">
 </p>
 
 **NeuralGTR** works with any model: one running on your own computer, your own key for a provider or any

@@ -1,4 +1,4 @@
-//! Settings, Skills (`web/src/components/chat/skills-settings.tsx`, `skill-catalogs-settings.tsx`): the user's own skills
+//! Settings, Skills (`web/src/components/chat/skills-settings.tsx`): the user's own skills
 //! and the built-in ones, for chats and for Code, and the catalogs some come from. The form is the Skills tab's
 //! (`skills.rs`); files and approvals are asked about by the app's host.
 

@@ -5,7 +5,7 @@ section: models
 order: 1
 reviewed: 2026-12-10
 sources: docs/product/local-anywhere.md
-translated: 4978a9752fdc2070
+translated: adbecf365748d9cb
 ---
 
 Mit **Local Anywhere** führt dein Computer das Modell aus, und du chattest von deinem Handy, einem Tablet oder dem Browser eines anderen Computers. Du brauchst dafür Version 0.2.0 oder neuer der [Desktop-App](/desktop-app). Wenn du die Einstellung nicht siehst, aktualisiere die App.
@@ -13,7 +13,7 @@ Mit **Local Anywhere** führt dein Computer das Modell aus, und du chattest von 
 ## Ein Handy verbinden
 
 1. Öffne in der Desktop-App **Einstellungen → Modelle → Auf diesem Computer** und hol dir ein [lokales Modell](/local-models).
-2. Schalte auf derselben Seite **Local Anywhere** ein.
+2. Auf derselben Seite ist **Local Anywhere** seit Version 0.8.0 von Anfang an eingeschaltet. In einer älteren Version schaltest du es ein. Niemand kommt hinein, bevor du ein Gerät verbindest oder erlaubst.
 3. Drück **Handy oder Browser verbinden** und scanne den Code mit der Kamera deines Handys.
 4. Tippe auf dem Handy auf **Loschatten**. Die Modelle deines Computers stehen im Modellmenü.
 

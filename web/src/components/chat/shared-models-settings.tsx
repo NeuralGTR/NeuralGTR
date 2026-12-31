@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
 import { TrashIcon } from "@/components/ui/icons";
-import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import { api } from "@/lib/accounts/client";
 import type { AccountConnection } from "@/lib/models/providers";
 import { joinedLine, memberLine, ownedLine, sharedList } from "@/lib/sharing/model-share-lines";
@@ -27,8 +26,7 @@ export function SharedModelsSettings({ connections, onModelsChanged }: { connect
   const [joined, setJoined] = useState<JoinedModelShare[]>([]);
   const [error, setError] = useState<string | null>(null);
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
-  // Links others open point at the service, never at the desktop app's own address.
-  const base = useDesktopAccount().account?.server || (typeof window === "undefined" ? "" : window.location.origin);
+  const base = typeof window === "undefined" ? "" : window.location.origin;
 
   const load = useCallback(
     () =>

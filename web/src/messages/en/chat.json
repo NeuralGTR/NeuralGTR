@@ -642,13 +642,15 @@
       "keyText": "OpenAI, Anthropic, Gemini, OpenRouter or any OpenAI-compatible server. Chats go to that provider, under its terms.",
       "hosted": "NeuralGTR''s hosted models",
       "hostedText": "Start right away with open models on our servers, free and with no account. Chats are sent there to be answered; we don''t train on them or log their text.",
-      "recommended": "Recommended"
+      "recommended": "Recommended",
+      "localNoMemory": "No recommended model would run well with this computer's memory. Pick another way, or click to look through the models yourself.",
+      "localNoDisk": "There isn't enough free disk space for a recommended model. Free up some space, or pick another way."
     },
     "setup": {
       "step": "Step {step, number} of {steps, number}",
       "continue": "Continue",
       "back": "Back",
-      "lookText": "Three short steps and you're ready. First, how should it look?",
+      "lookText": "A few short steps and you're ready. First, how should it look?",
       "colors": "Or pick a color theme",
       "accountTitle": "Do you want an account?",
       "accountText": "You don't need one. A free account keeps your chats safe and the same on all your devices.",
@@ -669,7 +671,10 @@
       "continueWithout": "Continue without an account",
       "later": "You can sign in at any time, at the bottom of the sidebar, and change what is saved in Settings.",
       "signedIn": "You're signed in",
-      "signedInText": "{email}. Choose what may be saved to your account. You can change it later in Settings."
+      "signedInText": "{email}. Choose what may be saved to your account. You can change it later in Settings.",
+      "onTitle": "What's switched on",
+      "onText": "All of this is on from the start. Switch off what you don't want, now or later in Settings.",
+      "onHint": "{id, select, anywhere {Chat with this computer's models from your phone or another browser, end-to-end encrypted. Only devices you connect or allow get in.} api {Lets editors and coding tools on this computer use your local models, with a key. Nothing leaves this computer.} memory {Keeps lasting facts you tell it, such as your name and preferences. You can see and delete them in Settings.} autoSearch {The model searches the web by itself when a question needs current information.} computerAccess {The model can run commands and work with files here when you ask. The app asks you before each one.} other {Once a day, the app says it was used, with its version and your system. No id, and nothing about you or your chats.}}"
     }
   },
   "callout": {

@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import type { ModelInfo } from "@/lib/chat/api-client";
-import { codeCall, useRemoteCode, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { codeCall, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
 import { displayPath } from "@/lib/agent/files";
 import type { AgentItem } from "@/lib/agent/loop";
 import type { RewindRestore } from "@/lib/agent/protocol";
@@ -15,7 +15,6 @@ import {
   restartMcp,
   renameSession,
   setComputerAccess,
-  setSessionLocal,
   setMode,
   stop,
   untrustHooks,
@@ -27,42 +26,33 @@ import {
 import { rulesOwner } from "@/lib/agent/policy";
 import { onRules, readRules, writeRules } from "@/lib/agent/project-rules";
 import { ago, contextParts, sessionStats } from "@/lib/agent/stats";
-import type { Mode } from "@/lib/agent/tools";
-import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
-import { usePlugins } from "@/lib/desktop/plugins-client";
-import { allowedMode, modesFor } from "@/lib/managed-policy";
+import { MODES, type Mode } from "@/lib/agent/tools";
 import dynamic from "next/dynamic";
 
-import { BranchIcon, CloseIcon, DownloadIcon, type FileIcon, FolderIcon, GlobeIcon, InfoIcon, SparkleIcon, TerminalIcon, ShareIcon, TrashIcon } from "@/components/ui/icons";
+import { BranchIcon, CloseIcon, DownloadIcon, type FileIcon, FolderIcon, InfoIcon, SparkleIcon, ShareIcon, TrashIcon } from "@/components/ui/icons";
 import { downloadFile, fileSlug } from "@/lib/chat/chat-export";
 import { exportSession } from "@/lib/agent/session-export";
 
-import { Markdown } from "@/components/chat/markdown";
-import { McpSignIn } from "@/components/chat/mcp-settings";
 import { useModeText } from "@/hooks/use-mode-text";
 
-import { BrowserPanel } from "./browser-panel";
 import { ChangesView } from "./changes-view";
 import { RewindMenu } from "./rewind-menu";
 import { RulesEditor } from "./rules-editor";
 import { RunningNow } from "./running-now";
 import { Section } from "./section";
-import { FilesList, reveal } from "./files-panel";
+import { FilesList } from "./files-panel";
+import { McpSignIn } from "./mcp-sign-in";
 import { SkillsPanel } from "./skills-panel";
-import { TerminalPanel } from "./terminal-panel";
 
 // Loaded when it opens (docs/product/web.md#loading-speed).
 const CodeShareDialog = dynamic(() => import("@/components/share/code-share-dialog").then((m) => m.CodeShareDialog));
-const PluginPanel = dynamic(() => import("@/components/chat/plugin-panel").then((m) => m.PluginPanel), { ssr: false });
 
-export type InspectorTab = "overview" | "files" | "changes" | "terminal" | "browser" | "skills";
+export type InspectorTab = "overview" | "files" | "changes" | "skills";
 
 const TABS: { id: InspectorTab; Icon: typeof FileIcon }[] = [
   { id: "overview", Icon: InfoIcon },
   { id: "files", Icon: FolderIcon },
   { id: "changes", Icon: BranchIcon },
-  { id: "terminal", Icon: TerminalIcon },
-  { id: "browser", Icon: GlobeIcon },
   { id: "skills", Icon: SparkleIcon },
 ];
 
@@ -71,18 +61,13 @@ type Checkpoint = Extract<AgentItem, { kind: "checkpoint" }>;
 /**
  * The right-hand Inspector of a Code session (docs/product/code.md#inspector): an overview of the session
  * (status, model and where it sends the code, mode, project folder, sandbox and network, numbers, task list,
- * checkpoints, allowed commands), the project's files, the session's changes, the terminal and the agent's browser.
- * Docked on wide windows (wider on the Browser tab and for a file's preview, so pages get room), a drawer on narrow ones.
+ * checkpoints, allowed commands), the project's files, the session's changes and the skills. The terminal and the
+ * agent's browser are the computer's own (docs/product/remote.md). Docked on wide windows, a drawer on narrow ones.
  */
 export function Inspector(props: {
   tab: InspectorTab;
   onTab: (t: InspectorTab) => void;
   onClose: () => void;
-  /** The file the Files tab previews, by its path; null for the list. */
-  preview: string | null;
-  onPreview: (path: string | null) => void;
-  /** Opens Settings → Browser. */
-  onBrowserSettings?: () => void;
   session: CodeSession;
   /** Where the session works: the project, or its own worktree of it. */
   project: CodeProject;
@@ -107,25 +92,19 @@ export function Inspector(props: {
   onJump: (checkpointId: string) => void;
   onUndoAll: () => Promise<void>;
   onDeleted: () => void;
-  /** Sends a message in the session as the user, for a plugin's panel; unset while a turn runs or nothing can be sent. */
-  say?: (text: string) => void;
 }) {
   const tr = useTranslations("code.inspector");
   const { session, project } = props;
   const version = session.updatedAt;
-  // The terminal and the agent's browser are this computer's own: not offered to a paired browser (docs/product/remote.md).
-  const remote = useRemoteCode();
-  const tabs = remote ? TABS.filter((t) => t.id !== "terminal" && t.id !== "browser") : TABS;
   return (
-    // A page or a preview gets the wider panel, but never the 420px the chat needs beside a 280px sidebar.
     <aside
       aria-label={tr("inspector")}
-      className={`flex h-full w-full flex-col border-l border-border bg-background max-lg:shadow-[var(--shadow)] lg:shrink-0 ${!remote && (props.tab === "browser" || (props.tab === "files" && props.preview)) ? "lg:w-[clamp(380px,100vw-700px,760px)]" : "lg:w-[380px]"}`}
+      className="flex h-full w-full flex-col border-l border-border bg-background max-lg:shadow-[var(--shadow)] lg:w-[380px] lg:shrink-0"
     >
-      <div data-titlebar="panel" className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-3">
+      <div className="flex h-16 shrink-0 items-center gap-1 border-b border-border px-3">
         <div role="tablist" aria-label={tr("inspector")} className="flex min-w-0 flex-1 gap-0.5">
-          {/* Icons, with the open tab's name: six names don't fit the panel in any language. */}
-          {tabs.map(({ Icon, ...t }) => (
+          {/* Icons, with the open tab's name: four names don't fit the panel in any language. */}
+          {TABS.map(({ Icon, ...t }) => (
             <button
               key={t.id}
               type="button"
@@ -151,9 +130,7 @@ export function Inspector(props: {
         </button>
       </div>
       {props.tab === "overview" && <Overview {...props} />}
-      {props.tab === "files" && <FilesList project={project} version={version} preview={props.preview} onPreview={props.onPreview} />}
-      {props.tab === "terminal" && !remote && <TerminalPanel key={project.id} project={project} />}
-      {props.tab === "browser" && !remote && <BrowserPanel key={project.id} project={project} onSettings={props.onBrowserSettings} />}
+      {props.tab === "files" && <FilesList project={project} version={version} />}
       {props.tab === "skills" && <SkillsPanel project={project} model={props.model?.id} />}
       {props.tab === "changes" && (
         <ChangesView
@@ -212,8 +189,6 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
   const tr = useTranslations("code.inspector");
   const modeText = useModeText();
   const { session, project } = props;
-  const { policy } = useManagedPolicy();
-  const remote = useRemoteCode();
   const stats = useMemo(() => sessionStats(session.items), [session.items]);
   const parts = useMemo(() => contextParts(session.items), [session.items]);
   const checkpoints = session.items.filter((it): it is Checkpoint => it.kind === "checkpoint");
@@ -272,12 +247,12 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         </div>
       </Section>
 
-      <RunningNow session={session} projectId={project.id} running={props.running} helpers={props.helpers} onOpenSession={props.onOpenSession} />
+      <RunningNow session={session} running={props.running} helpers={props.helpers} onOpenSession={props.onOpenSession} />
 
       <Section title={tr("permissions")}>
         <div className="flex flex-col gap-1" role="radiogroup" aria-label={tr("permissions")}>
-          {modesFor(policy).map((m) => {
-            const on = allowedMode(policy, session.mode) === m.id;
+          {MODES.map((m) => {
+            const on = session.mode === m.id;
             return (
               <button
                 key={m.id}
@@ -299,16 +274,10 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
       </Section>
 
       <Section title={tr("project")}>
-        <button
-          type="button"
-          onClick={() => void reveal(project)}
-          title={tr("showInFinder")}
-          className="mb-2 flex w-full items-center gap-2 rounded-xl border border-border px-3 py-2 text-left hover:bg-hover"
-        >
+        <p className="mb-2 flex w-full items-center gap-2 rounded-xl border border-border px-3 py-2">
           <FolderIcon size={16} className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1 font-mono text-[13px] break-all">{displayPath(project.root)}</span>
-          <span className="shrink-0 text-xs text-muted">{tr("showInFinder")}</span>
-        </button>
+        </p>
         <Row label={tr("sandbox")}>
           <span className="flex items-center gap-3">
             <span className="flex-1 text-muted">
@@ -329,15 +298,6 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
             <Switch on={session.computer !== false} onChange={(on) => setComputerAccess(session.id, on)} label={tr("computerAccess")} />
           </span>
         </Row>
-        {/* Changed only at the computer: a paired browser never sees a session that has it on (docs/product/code.md#sessions-kept-to-this-computer). */}
-        {!remote && (
-          <Row label={tr("otherDevices")}>
-            <span className="flex items-center gap-3">
-              <span className="flex-1 text-muted">{session.local ? tr("keptToThisComputer") : tr("onYourOtherDevices")}</span>
-              <Switch on={!session.local} onChange={(on) => setSessionLocal(session.id, !on)} label={tr("showOnOtherDevices")} />
-            </span>
-          </Row>
-        )}
         <Row label={tr("agentsMd")}>{instructions === null ? "…" : instructions === "yes" ? tr("foundReadBeforeEvery") : tr("noneAtTheRoot")}</Row>
         <Row label={tr("git")}>{repo === null ? "…" : repo ? tr("aGitRepository") : tr("notAGitRepository")}</Row>
         <Row label={tr("hooks")}>
@@ -469,8 +429,6 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         <ProjectRules projectId={rulesOwner(project)} />
       </Section>
 
-      <PluginSections project={project} running={props.running} say={props.say} />
-
       <div className="flex flex-col items-start gap-1 px-4 py-4">
         <button
           type="button"
@@ -508,64 +466,6 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         </button>
       </div>
     </div>
-  );
-}
-
-/**
- * Plugins (docs/product/code.md#plugins): the panels turned-on plugins add here, and this project's own plugins
- * with whether each is on. Yours are managed in Settings → Code.
- */
-function PluginSections({ project, running, say }: { project: CodeProject; running: boolean; say?: (text: string) => void }) {
-  const t = useTranslations("code.inspector");
-  const { plugins, approve, forget } = usePlugins(project.id, running);
-  const panels = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "inspector" ? [{ key: `${p.id}/${sl.title}`, title: sl.title, markdown: sl.markdown }] : [])));
-  // Pages of the plugins' own, in a sandboxed frame that names the plugin (docs/product/code.md#panels).
-  const pages = (plugins ?? []).flatMap((p) =>
-    (p.slots ?? []).flatMap((sl) =>
-      sl.slot === "panel" && sl.place === "inspector" ? [{ at: { plugin: p.id, panel: sl.id, project: { id: project.id, name: project.name } }, title: sl.title, plugin: p.name }] : [],
-    ),
-  );
-  const own = (plugins ?? []).filter((p) => p.scope === "project");
-  const link = "self-start text-xs text-muted underline hover:text-foreground";
-  return (
-    <>
-      {panels.map((panel) => (
-        <Section key={panel.key} title={panel.title}>
-          <div className="text-sm">
-            <Markdown text={panel.markdown} />
-          </div>
-        </Section>
-      ))}
-      {pages.map((p) => (
-        <div key={`${p.at.plugin}/${p.at.panel}`} className="border-b border-border px-4 py-4">
-          <PluginPanel at={p.at} title={p.title} plugin={p.plugin} say={say} />
-        </div>
-      ))}
-      {own.length > 0 && (
-        <Section title={t("projectPlugins")}>
-          <ul className="flex flex-col gap-1.5 text-sm">
-            {own.map((p) => (
-              <li key={p.id} className="flex flex-col">
-                <span className="font-medium">{p.name}</span>
-                <span className={`text-xs ${p.error ? "text-danger" : "text-muted"}`}>
-                  {p.error ? t("canTBeUsed", { error: p.error }) : p.approved ? t("on") : t("notTurnedOn")}
-                </span>
-                {p.approved && (
-                  <button type="button" onClick={() => void forget(p.id)} className={link}>
-                    {t("turnOff")}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {own.some((p) => !p.approved && !p.error) && (
-            <button type="button" onClick={() => void approve()} className={`${link} mt-2`}>
-              {t("reviewAndTurnOn")}
-            </button>
-          )}
-        </Section>
-      )}
-    </>
   );
 }
 

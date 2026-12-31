@@ -24,7 +24,6 @@ import { onDeviceSearchBackend } from "@/lib/search/device-search";
 import { runWebTool } from "@/lib/tools/web-tools";
 
 import type { AgentFile } from "./agents";
-import type { AutomationInput } from "./automations";
 import { builtInSkill, type CustomList } from "./commands";
 import { codeSettings, onCodeSettings } from "./code-settings";
 import { onSkillsOff, skillsOff } from "./skill-settings";
@@ -284,10 +283,6 @@ export const setSessionModel = (id: string, model: string) => void link.handle({
 export const setSessionAgent = (id: string, set: { agent?: string; variant?: string }) => void link.handle({ type: "session.set", id, set });
 /** Turns computer access on or off for a session; it applies from the next step. */
 export const setComputerAccess = (id: string, on: boolean) => void link.handle({ type: "session.set", id, set: { computer: on } });
-/** Makes a new session one whose tools run on its cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer). */
-export const setSessionCloud = (id: string, cloud: { repo: string; commit: string }) => void link.handle({ type: "session.cloud", id, cloud });
-/** Keeps a session to this computer, or not (docs/product/code.md#sessions-kept-to-this-computer). */
-export const setSessionLocal = (id: string, local: boolean) => void link.handle({ type: "session.set", id, set: { local } });
 /** Switching to plan mode remembers the mode to go back to when the plan is approved. */
 export const setMode = (id: string, mode: Mode) => void link.handle({ type: "session.set", id, set: { mode } });
 /** Clears the sidebar's unread dot, or moves a session in or out of the archive (docs/product/code.md#finding-past-work). */
@@ -298,8 +293,6 @@ export const setSessionFlags = (id: string, set: { unread?: boolean; archived?: 
 export const stop = (id: string) => void link.handle({ type: "session.stop", id });
 /** Stops one subagent and what it started (docs/product/code.md#subagents-of-subagents); the turn goes on. */
 export const stopSubagent = (id: string, toolId: string) => link.handle({ type: "session.stop-subagent", id, toolId });
-/** Runs a tool an MCP app asked for (docs/product/code.md#mcp-apps), after the session's rules and the user's OK. */
-export const callForApp = (id: string, toolId: string, tool: string, args: Record<string, unknown>) => link.handle({ type: "session.mcp-app-call", id, toolId, tool, args });
 
 /**
  * A message sent while the agent works: added to the running turn before its next step (loop.ts `inbox`). Messages
@@ -356,9 +349,6 @@ export const compact = (id: string, ctx: RunContext) => link.handle({ type: "ses
 
 // ---- automations (docs/product/code.md#automations) ----
 
-/** Adds or changes an automation; throws the host's plain message when something is wrong with it. */
-export const saveAutomation = (a: AutomationInput) => link.handle({ type: "automation.save", automation: a });
-export const deleteAutomation = (id: string) => link.handle({ type: "automation.delete", id });
 /** Runs one now: the new session's id, or null when it was skipped (its last run says why). */
 export const runAutomation = (id: string) => link.handle({ type: "automation.run", id });
 /** The linked projects' context for automations and `ngtr`, which run without the window (docs/product/web.md#projects). */

@@ -1,6 +1,5 @@
-//! What is around a page of the built-in browser, and what is there instead of one: `browser-panel.tsx`, `browser-chrome.tsx`
-//! and `browser-pages.tsx` in `web/src/components/code/`. As there, everything is in the flow above the page: the system draws
-//! the page itself, and hides it while something lies over it.
+//! What is around a page of the built-in browser, and what is there instead of one.
+//! Everything is in the flow above the page: the system draws the page itself, and hides it while something lies over it.
 
 use everglass::Pointer;
 use everglass::prelude::*;
@@ -103,7 +102,7 @@ fn strip(t: &Theme, inside: El<Msg>) -> El<Msg> {
     col().fixed().align(Align::Stretch).child(inside).child(ui::divider(t))
 }
 
-/// `Empty` in `browser-pages.tsx`.
+/// What stands there while there is no page: a sign, a title and a hint.
 fn empty(t: &Theme, sign: El<Msg>, title: String, hint: Option<String>) -> El<Msg> {
     let hint = hint.map(|h| {
         text(h)

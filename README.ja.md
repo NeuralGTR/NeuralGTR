@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img alt="NeuralGTR Desktop の使用例：このコンピューター上のモデルが作ったグラフ、モデルピッカー、出典付きのウェブ検索の回答、失敗していた 2 つのテストを直す Code、設定 → モデル" src="docs/images/demo.gif" width="100%">
+  <img alt="NeuralGTR Desktop の使用例：このコンピューター上のモデルが作ったグラフ、モデルピッカー、Code セッションの変更内容、設定 → モデル" src="docs/images/demo.gif" width="100%">
 </p>
 
 **NeuralGTR** はどんなモデルでも使えます：自分のコンピューターで動くモデル、プロバイダーの自分のキーや OpenAI 互換の任意のサーバー、

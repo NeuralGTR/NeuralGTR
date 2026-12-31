@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { REALTIME_MODEL, REALTIME_VOICES, TRANSCRIBE_MODEL } from "@/lib/voice/realtime-request";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { AccountSettings, DeleteAccountRow, ExportAccountRow, GoogleNotice, useAccountDetails } from "@/components/account/account-settings";
 import {
@@ -11,14 +11,12 @@ import {
   BulbIcon,
   CloseIcon,
   CanvasIcon,
-  CodeIcon,
   ChartIcon,
   DownloadIcon,
   InfoIcon,
   FileIcon,
   MonitorIcon,
   MoonIcon,
-  GlobeIcon,
   KeyboardIcon,
   SettingsIcon,
   ShieldIcon,
@@ -40,29 +38,18 @@ import { isAccountSection, type AccountSection, type GoogleResult } from "@/lib/
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { detectLocation } from "@/lib/chat/location";
-import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS_LIMIT } from "@/lib/tools/chat-tools";
-import { usePlugins } from "@/lib/desktop/plugins-client";
 import { BUILT_IN_THEMES } from "@/lib/built-in-themes";
 import { selectKey } from "@/lib/i18n/core";
-import { currentTheme, themesOf } from "@/lib/desktop/plugin-themes";
 import { applyTheme, type CustomTheme, type Theme } from "@/lib/theme";
 import { languageLabel, SPEECH_LANGUAGES } from "@/lib/voice/voice";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
 
-import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
-import { policyLines } from "@/lib/desktop/policy-lines";
 import { syncedSize } from "@/lib/sync/size";
 
-import { EditorSetup } from "@/components/code/editor-setup";
-import { RememberedSettings } from "./remembered-settings";
-import { ScreenControlSettings } from "./screen-control-settings";
 import { AboutSettings } from "./about-settings";
-import { BrowserSettings } from "./browser-settings";
-import { CodeSettingsSection } from "./code-settings";
 import { ConnectorsSettings } from "./connectors-settings";
 import { KnowledgeSettings } from "./knowledge-settings";
-import { KeepAwakeRow } from "./keep-awake-row";
 import { LanguageRow } from "./language-row";
 import { MemorySettings, type MemoryPatch } from "./memory-settings";
 import { SkillsSettings } from "./skills-settings";
@@ -115,7 +102,7 @@ interface SettingsPageProps {
 }
 
 export type SettingsSection = SectionId;
-type SectionId = "general" | "appearance" | "shortcuts" | "browser" | "models" | "responses" | "tools" | "connectors" | "skills" | "code" | "memory" | "knowledge" | "voice" | AccountSection | "data" | "about";
+type SectionId = "general" | "appearance" | "shortcuts" | "models" | "responses" | "tools" | "connectors" | "skills" | "memory" | "knowledge" | "voice" | AccountSection | "data" | "about";
 
 const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "general", icon: <SettingsIcon size={17} /> },
@@ -128,8 +115,6 @@ const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
   { id: "knowledge", icon: <BookIcon size={17} /> },
   { id: "voice", icon: <SpeakerIcon size={17} /> },
   { id: "skills", icon: <FileIcon size={17} /> },
-  { id: "code", icon: <CodeIcon size={17} /> },
-  { id: "browser", icon: <GlobeIcon size={17} /> },
   { id: "shortcuts", icon: <KeyboardIcon size={17} /> },
   { id: "profile", icon: <UserIcon size={17} /> },
   { id: "security", icon: <ShieldIcon size={17} /> },
@@ -140,41 +125,6 @@ const SECTIONS: { id: SectionId; icon: ReactNode }[] = [
 ];
 
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-
-/**
- * Themes from your turned-on plugins (desktop app, docs/product/code.md#plugins), under the built-in ones. A saved
- * theme whose plugin was turned off or changed it is dropped or updated once the list has loaded.
- */
-function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick: (t: CustomTheme | null) => void }) {
-  const tr = useTranslations("settings.page");
-  const { plugins } = usePlugins();
-  const themes = useMemo(() => themesOf(plugins ?? []), [plugins]);
-  useEffect(() => {
-    const now = plugins && currentTheme(current, themes);
-    if (plugins && now !== current) onPick(now);
-  }, [plugins, current, themes, onPick]);
-  if (!themes.length) return null;
-  return (
-    <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-md sm:grid-cols-3" role="radiogroup" aria-label={tr("pluginThemes")}>
-      {themes.map((t) => (
-        <button
-          key={t.key}
-          type="button"
-          role="radio"
-          aria-checked={current?.key === t.key}
-          onClick={() => onPick(t)}
-          className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm transition-colors ${current?.key === t.key ? "border-foreground font-medium" : "border-border hover:bg-hover"}`}
-        >
-          <span className="flex shrink-0 overflow-hidden rounded-full border border-border" aria-hidden>
-            <span className="size-3.5" style={{ background: t.colors.background ?? (t.base === "dark" ? "#212121" : "#ffffff") }} />
-            <span className="size-3.5" style={{ background: t.colors.accent ?? (t.base === "dark" ? "#ececec" : "#0d0d0d") }} />
-          </span>
-          <span className="truncate">{t.name}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** The colours a theme preview is drawn in: a small window with a sidebar, a message and a reply. */
 interface PreviewColors {
@@ -301,7 +251,6 @@ export function SettingsPage(props: SettingsPageProps) {
 
 function SettingsBody(props: SettingsPageProps) {
   const tr = useTranslations("settings.page");
-  const desktop = useDesktopBridge();
   // Keys can be kept in the account: signed in (whether or not sync is on), unless the account's providers are turned
   // off here. Settings → Models and Search with both follow it.
   const providersSignedIn = props.features.signedIn && !props.features.off("providers");
@@ -338,13 +287,11 @@ function SettingsBody(props: SettingsPageProps) {
     general: tr("intros.general"),
     appearance: tr("intros.appearance"),
     shortcuts: tr("intros.shortcuts"),
-    browser: tr("intros.browser"),
     models: tr("intros.models"),
     responses: tr("intros.responses"),
     tools: tr("intros.tools"),
     connectors: tr("intros.connectors"),
     skills: tr("intros.skills"),
-    code: tr("intros.code"),
     memory: tr("intros.memory"),
     knowledge: tr("intros.knowledge"),
     voice: tr("intros.voice"),
@@ -359,13 +306,11 @@ function SettingsBody(props: SettingsPageProps) {
     general: tr("sections.general"),
     appearance: tr("sections.appearance"),
     shortcuts: tr("sections.shortcuts"),
-    browser: tr("sections.browser"),
     models: tr("sections.models"),
     responses: tr("sections.responses"),
     tools: tr("sections.tools"),
     connectors: tr("sections.connectors"),
     skills: tr("sections.skills"),
-    code: tr("sections.code"),
     memory: tr("sections.memory"),
     knowledge: tr("sections.knowledge"),
     voice: tr("sections.voice"),
@@ -393,7 +338,7 @@ function SettingsBody(props: SettingsPageProps) {
   return (
     <div className="flex h-full flex-col md:flex-row">
       {/* Phones: a top bar with the way back, then the sections as a scrolling row of tabs. */}
-      <header data-titlebar="page" className="flex h-14 shrink-0 items-center gap-2 px-3 md:hidden">
+      <header className="flex h-14 shrink-0 items-center gap-2 px-3 md:hidden">
         <button
           type="button"
           onClick={onClose}
@@ -415,7 +360,7 @@ function SettingsBody(props: SettingsPageProps) {
         </p>
         <nav aria-label={tr("settingsSections")} className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-1 md:flex-col md:gap-0.5 md:overflow-y-auto md:pt-1 md:pb-4">
           {/* One list, the settings people change most first (SECTIONS' order), then the signed-in account's. */}
-          {SECTIONS.filter((s) => (s.id === "code" || s.id === "browser" ? desktop : !isAccountSection(s.id) || props.signedIn)).map((s) => (
+          {SECTIONS.filter((s) => !isAccountSection(s.id) || props.signedIn).map((s) => (
             <Fragment key={s.id}>
               {s.id === "profile" && <p className="px-3 pt-4 pb-1 text-xs text-muted max-md:hidden">{tr("groups.account")}</p>}
               <button
@@ -453,7 +398,6 @@ function SettingsBody(props: SettingsPageProps) {
 
             {section === "general" && (
               <>
-                <ManagedPolicyRow />
                 <Group title={tr("groups.look")}>
                   <LanguageRow />
                   <Row title={tr("showTips")} hint={tr("smallHintsNextTo")}>
@@ -464,11 +408,6 @@ function SettingsBody(props: SettingsPageProps) {
                     />
                   </Row>
                 </Group>
-                {desktop && (
-                  <Group title={tr("groups.computer")}>
-                    <KeepAwakeRow />
-                  </Group>
-                )}
                 <Group title={tr("groups.context")}>
                   <LocationRow value={settings.location} onChange={(v) => set("location", v)} />
                 </Group>
@@ -533,21 +472,17 @@ function SettingsBody(props: SettingsPageProps) {
                     })}
                   </div>
                   <BuiltInThemes theme={props.theme} current={props.customTheme} onPick={props.onCustomTheme} />
-                  <PluginThemes current={props.customTheme} onPick={props.onCustomTheme} />
                 </Row>
               </Group>
             )}
 
             {section === "shortcuts" && <ShortcutsSettings />}
 
-            {section === "browser" && desktop && <BrowserSettings />}
-
             {section === "models" && (
               <ModelsSettings
                 settings={settings}
                 onChange={onChange}
                 models={props.models ?? []}
-                // The desktop app is signed in whether or not sync is on; its own switch decides the account's providers.
                 signedIn={providersSignedIn}
                 sharedModels={providersSignedIn && props.sharedModels === true}
                 onModelsChanged={props.onRetryServer}
@@ -645,34 +580,16 @@ function SettingsBody(props: SettingsPageProps) {
                     />
                   </Row>
                 </Group>
-                {desktop && (
-                  <Group title={tr("groups.computer")}>
-                    {desktop && (
-                      <Row title={tr("computerAccess")} hint={tr("theModelCanRun")}>
-                        <Switch checked={settings.computerAccess} onChange={(v) => set("computerAccess", v)} label={tr("computerAccess")} />
-                      </Row>
-                    )}
-                    {desktop && settings.computerAccess && <ScreenControlSettings />}
-                    {desktop && <RememberedSettings />}
-                  </Group>
-                )}
               </>
             )}
 
-            {section === "connectors" && <ConnectorsSettings desktop={desktop} inChats={settings.mcpInChats} setInChats={(v) => set("mcpInChats", v)} />}
+            {section === "connectors" && <ConnectorsSettings />}
 
             {section === "skills" && (
               <Group>
                 <SkillsSettings settings={settings} set={set} />
               </Group>
             )}
-
-            {section === "code" && desktop && (
-              <Group>
-                <CodeSettingsSection />
-              </Group>
-            )}
-            {section === "code" && desktop && <EditorSetup />}
 
             {section === "memory" && (
               <Group>
@@ -772,7 +689,7 @@ function SettingsBody(props: SettingsPageProps) {
                     {props.accountSync && props.accountSync.status !== "off" && <SyncRow sync={props.accountSync} />}
                   </Group>
                 )}
-                <PrivacyGroup desktop={desktop} onChange={(on) => set("analytics", on)} />
+                <PrivacyGroup onChange={(on) => set("analytics", on)} />
                 <Group title={tr("groups.backups")}>
                   <Row title={tr("exportChats")} hint={tr("downloadAllSavedChats", { length: saved.length })}>
                     <button
@@ -918,7 +835,7 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
  * Settings → Your data → Privacy: the analytics switch for this browser (docs/product/analytics.md#turning-it-off). The
  * choice is saved in the synced settings too, so turning it off here turns it off on the person's other devices.
  */
-function PrivacyGroup({ desktop, onChange }: { desktop: boolean; onChange: (on: boolean) => void }) {
+function PrivacyGroup({ onChange }: { onChange: (on: boolean) => void }) {
   const tr = useTranslations("settings.page");
   const choice = useAnalyticsChoice(onChange);
   return (
@@ -927,7 +844,7 @@ function PrivacyGroup({ desktop, onChange }: { desktop: boolean; onChange: (on: 
         title={tr("analytics")}
         hint={
           <>
-            {desktop ? tr("analyticsDesktop") : tr("analyticsHint")}
+            {tr("analyticsHint")}
             {(choice.gpc || choice.failed) && (
               <span role="status" className={`mt-1 block ${choice.failed ? "text-danger" : ""}`}>
                 {choice.gpc ? tr("analyticsGpc") : tr("analyticsFailed")}
@@ -1002,24 +919,5 @@ function SyncRow({ sync }: { sync: AccountSync }) {
         {t("syncNow")}
       </button>
     </Row>
-  );
-}
-
-/** Shown when a team's managed policy is in force (desktop app, docs/product/code.md#managed-policy): what it fixes. */
-function ManagedPolicyRow() {
-  const t = useTranslations("settings.page");
-  const { policy, path } = useManagedPolicy();
-  if (!policy) return null;
-  const lines = policyLines(policy);
-  return (
-    <Group>
-      <Row title={t("managedByYourOrganization")} hint={<>{t("theseSettingsComeFrom", { path })}</>} stack>
-        <ul className={`flex list-disc flex-col gap-1 pl-5 text-sm break-words ${policy.error ? "text-danger" : "text-muted"}`}>
-          {lines.map((l) => (
-            <li key={l}>{l}</li>
-          ))}
-        </ul>
-      </Row>
-    </Group>
   );
 }

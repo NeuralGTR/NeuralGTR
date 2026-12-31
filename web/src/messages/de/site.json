@@ -448,7 +448,7 @@
           "modelsOnly": "Ein verbundener Browser bekommt deine lokalen Modelle und sonst nichts: keine Dateien, keine Code-Sitzungen, keine API-Schlüssel",
           "keepsWriting": "Sperr dein Handy mitten in einer Antwort: Dein Computer schreibt sie zu Ende, und du liest dort weiter, wo du aufgehört hast",
           "twoWays": "Verbinde dich, indem du einen Code scannst, oder aus einem Browser, der in deinem Konto angemeldet ist, sobald du es auf dem Computer erlaubst",
-          "offUntil": "Aus, bis du es einschaltest, und jedes Gerät lässt sich mit einem Klick wieder entfernen"
+          "offUntil": "Niemand kommt hinein, bis du ein Gerät verbindest oder erlaubst, und mit einem Klick entfernst du es wieder"
         }
       }
     },
@@ -753,7 +753,7 @@
       },
       "localOnMyPhone": {
         "q": "Kann ich die Modelle meines Computers auf dem Handy nutzen?",
-        "a": "Ja, mit Local Anywhere. Schalte es in der Desktop-App ein (Einstellungen → Modelle → Auf diesem Computer), scanne den Code mit deinem Handy, und die Modelle deines Computers sind im Modellmenü des Handys. Der Computer muss wach sein und NeuralGTR geöffnet haben. Nachrichten gehen Ende-zu-Ende-verschlüsselt über unser Relay, es kann sie also nicht lesen."
+        "a": "Ja, mit Local Anywhere. Achte darauf, dass es in der Desktop-App eingeschaltet ist (Einstellungen → Modelle → Auf diesem Computer), scanne den Code mit deinem Handy, und die Modelle deines Computers sind im Modellmenü des Handys. Der Computer muss wach sein und NeuralGTR geöffnet haben. Nachrichten gehen Ende-zu-Ende-verschlüsselt über unser Relay, es kann sie also nicht lesen."
       }
     },
     "pages": {

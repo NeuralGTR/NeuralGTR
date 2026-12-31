@@ -2,7 +2,6 @@
 
 import { useFormatter, useTranslations } from "next-intl";
 import {
-  useCallback,
   useEffect,
   useRef,
   useState,
@@ -25,9 +24,6 @@ import { BrandTile } from "@/components/ui/brand-tile";
 
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { downloadFile } from "@/lib/chat/chat-export";
-import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
-
-import { ChatGptPlanSettings } from "./chatgpt-plan-settings";
 import {
   deviceConnections,
 } from "@/lib/models/device-providers";
@@ -62,13 +58,10 @@ import {
 import { modelTitle } from "@/lib/models/model-strengths";
 import { exportConfig } from "@/lib/models/workspace-config";
 import { parseLimit } from "@/lib/chat/chat-usage";
-import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
-import { providerRefusal } from "@/lib/managed-policy";
 import type { ChatSettings, KnowledgeBase, SpendLimits } from "@/types/chat";
 
 import { AnywhereComputers } from "./anywhere-computers";
 import { SharedModelsSettings } from "./shared-models-settings";
-import { LocalModelsSettings } from "./local-models-settings";
 import { PresetsSettings } from "./presets-settings";
 import {
   Group,
@@ -79,11 +72,11 @@ import {
   Tabs,
 } from "./settings-controls";
 
-/** Settings → Models' tabs: models on this computer (desktop app) or on the user's computers (a browser), the user's own providers, and how models are used. */
-export type ModelsTab = "local" | "computers" | "providers" | "shared" | "presets" | "preferences";
+/** Settings → Models' tabs: models on the user's computers, the user's own providers, and how models are used. */
+export type ModelsTab = "computers" | "providers" | "shared" | "presets" | "preferences";
 
 /**
- * Settings → Models (docs/product/providers.md), in tabs: On this computer (desktop app), the user's own providers (API keys for OpenAI, Anthropic,
+ * Settings → Models (docs/product/providers.md), in tabs: the user's computers, their own providers (API keys for OpenAI, Anthropic,
  * DeepSeek, Gemini, xAI, Mistral, the open-model hosts, OpenRouter or any OpenAI-compatible server), the helper model, each model's own options, and
  * the whole setup as one JSON file.
  */
@@ -98,7 +91,7 @@ interface ModelsSettingsProps {
   sharedModels?: boolean;
   /** Reloads the model list after a connection changes. */
   onModelsChanged: () => void;
-  /** The tab to open on (default: On this computer in the desktop app, Providers elsewhere). */
+  /** The tab to open on (default: Providers). */
   tab?: ModelsTab;
   /** Knowledge bases a preset can search. */
   bases?: KnowledgeBase[];
@@ -126,22 +119,13 @@ export function ModelsSettings({
   signedIn,
   sharedModels = false,
   onModelsChanged,
-  tab: firstTab,
+  tab: firstTab = "providers",
   bases = [],
 }: ModelsSettingsProps) {
   const t = useTranslations("settings.models");
-  const desktop = useDesktopBridge();
-  const [tab, setTab] = useState<ModelsTab>(
-    firstTab && (firstTab !== "local" || desktop)
-      ? firstTab
-      : desktop
-        ? "local"
-        : "providers",
-  );
+  const [tab, setTab] = useState<ModelsTab>(firstTab);
   const format = useFormatter();
   const [account, setAccount] = useState<AccountConnection[]>([]);
-  // A team's managed policy (desktop app): kinds it doesn't allow aren't offered, and connections it refuses say so.
-  const { policy } = useManagedPolicy();
   // Settings is mounted only while open, in the browser: storage can be read right away.
   const [device, setDevice] = useState<DeviceConnection[]>(() =>
     deviceConnections(),
@@ -165,12 +149,6 @@ export function ModelsSettings({
         setError(e instanceof Error ? e.message : String(e)),
       );
   }, [signedIn]);
-
-  // Local models add and remove their own connections (lib/models/local-models.ts): show the new list.
-  const onLocalChanged = useCallback(() => {
-    setDevice(deviceConnections());
-    onModelsChanged();
-  }, [onModelsChanged]);
 
   const count = account.length + device.length;
   const save = async () => {
@@ -293,13 +271,6 @@ export function ModelsSettings({
             {where === "account" ? t("account") : t("thisDevice")}
           </span>
         </span>
-        {providerRefusal(policy, c) && (
-          <span className="text-xs text-danger">
-            {t("itIsnTUsed", {
-              providerRefusal: providerRefusal(policy, c) ?? "",
-            })}
-          </span>
-        )}
         <span className="truncate text-xs text-muted">
           {c.kind === "custom"
             ? new URL(c.baseUrl).host
@@ -346,16 +317,7 @@ export function ModelsSettings({
         value={tab}
         onChange={setTab}
         tabs={[
-          ...(desktop
-            ? [
-                {
-                  id: "local" as const,
-                  label: t("tabs.local"),
-                  icon: <MonitorIcon size={15} />,
-                },
-              ]
-            : []),
-          // Another computer's models, in a browser and in the desktop app (docs/product/local-anywhere.md#on-the-other-device).
+          // Another computer's models (docs/product/local-anywhere.md#on-the-other-device).
           {
             id: "computers" as const,
             label: t("tabs.computers"),
@@ -388,14 +350,10 @@ export function ModelsSettings({
           },
         ]}
       />
-      {tab === "local" && desktop && (
-        <LocalModelsSettings onChanged={onLocalChanged} />
-      )}
       {tab === "computers" && <AnywhereComputers />}
       {tab === "shared" && sharedModels && <SharedModelsSettings connections={account} onModelsChanged={onModelsChanged} />}
       {tab === "providers" && (
         <div className="flex flex-col gap-4">
-          {desktop && <ChatGptPlanSettings onModelsChanged={onModelsChanged} />}
           <p className="text-sm leading-5 text-muted">{t("useYourOwnApi")}</p>
           <p className="flex gap-2.5 rounded-2xl bg-surface px-4 py-3 text-sm leading-5 text-muted">
             <AlertIcon size={16} className="mt-0.5 shrink-0 text-foreground" />
@@ -423,8 +381,6 @@ export function ModelsSettings({
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {PROVIDER_KINDS.filter(
                   (k) =>
-                    (!policy?.providers.allow ||
-                      policy.providers.allow.includes(k)) &&
                     `${k} ${PROVIDERS[k].label}`
                       .toLowerCase()
                       .includes(providerQuery.trim().toLowerCase()),

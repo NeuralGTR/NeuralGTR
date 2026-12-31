@@ -36,7 +36,6 @@
     "aShortSoundWhen": "Un sonido corto cuando una sesión necesita tu respuesta o termina su turno, mientras miras otra ventana o pestaña.",
     "notificationWhenCodeNeeds": "Notificación cuando Code te necesita",
     "aSystemNotificationWhen": "Una notificación del sistema cuando una sesión necesita tu respuesta o termina su turno, mientras miras otra cosa. Al hacer clic vuelves a la app.",
-    "aSystemNotificationWhen2": "Una notificación del sistema cuando una sesión necesita tu respuesta o termina. Esta página necesita HTTPS para las notificaciones; el sonido sigue funcionando.",
     "permissionRules": "Reglas de permisos",
     "yourOwnAllowAnd": "Tus propias reglas de permitir y denegar para todos los proyectos. Van después de las reglas de un proyecto (Inspector → Reglas de permisos) y antes de las de tu organización; la última regla que coincide con una llamada la decide. Permitir omite la pregunta, salvo para commits, merges y acceso al equipo; denegar rechaza la llamada en cualquier modo.",
     "subagents": "Subagentes",
@@ -926,7 +925,6 @@
   "browser": {
     "intro": "Los inicios de sesión, el historial y los ajustes se quedan en este equipo hasta que los borres.",
     "loading": "Cargando…",
-    "cantLoad": "No se pudieron cargar los ajustes del navegador: {error}",
     "working": "Un momento…",
     "cancel": "Cancelar",
     "remove": "Quitar",

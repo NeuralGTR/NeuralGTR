@@ -42,10 +42,5 @@ export async function panelCall(r: PanelRef, tool: string, args: Record<string, 
   return { content: [] };
 }
 
-/** Forgets what the panels of a plugin that was removed kept. */
-export function forgetPanels(plugin: string): void {
-  for (const k of Object.keys(localStorage)) if (panelOf(k, plugin)) localStorage.removeItem(k);
-}
-
 /** Whether what is kept under this key is of a panel of the plugin. */
 export const panelOf = (key: string, plugin: string): boolean => key.startsWith(`${PREFIX}[${JSON.stringify(plugin)},`);

@@ -21,8 +21,8 @@ const RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 /** The welcome's button for the hosted models, as it is read out. Its words are ICU's, where a ' is written twice. */
 const { routes, setup } = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../web/src/messages/en/chat.json"), "utf8")).welcomeDialog;
 export const HOSTED = `${routes.hosted}. ${routes.hostedText}`.replaceAll("''", "'");
-/** The whole setup of the first start: the look as it is, no account, the hosted models. */
-export const SETUP = [setup.continue, setup.continueWithout, HOSTED];
+/** The whole setup of the first start: the look as it is, no account, what is on left on, the hosted models. */
+export const SETUP = [setup.continue, setup.continueWithout, setup.continue, HOSTED];
 
 /** What the system has for starting it at login, and what that starts; null when there is nothing. */
 export function atLogin() {

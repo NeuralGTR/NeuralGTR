@@ -448,7 +448,7 @@
           "modelsOnly": "Un navigateur connecté accède à vos modèles locaux et à rien d’autre : ni fichiers, ni sessions Code, ni clés d’API",
           "keepsWriting": "Verrouillez votre téléphone au milieu d’une réponse : votre ordinateur la termine, et vous reprenez la lecture là où vous l’aviez laissée",
           "twoWays": "Connectez-vous en scannant un code, ou depuis un navigateur connecté à votre compte une fois que vous l’autorisez sur l’ordinateur",
-          "offUntil": "Désactivé jusqu’à ce que vous l’activiez, et tout appareil peut être retiré d’un clic"
+          "offUntil": "Personne n’entre tant que vous n’avez pas connecté ou autorisé un appareil, et vous pouvez le retirer d’un clic"
         }
       }
     },
@@ -753,7 +753,7 @@
       },
       "localOnMyPhone": {
         "q": "Puis-je utiliser les modèles de mon ordinateur depuis mon téléphone ?",
-        "a": "Oui, avec Local Anywhere. Activez-le dans l’application de bureau (Paramètres → Modèles → Sur cet ordinateur), scannez le code avec votre téléphone, et les modèles de votre ordinateur apparaissent dans le menu des modèles du téléphone. L’ordinateur doit être allumé, hors veille, avec NeuralGTR ouvert. Les messages passent par notre relais chiffrés de bout en bout, il ne peut donc pas les lire."
+        "a": "Oui, avec Local Anywhere. Vérifiez qu’il est activé dans l’application de bureau (Paramètres → Modèles → Sur cet ordinateur), scannez le code avec votre téléphone, et les modèles de votre ordinateur apparaissent dans le menu des modèles du téléphone. L’ordinateur doit être allumé, hors veille, avec NeuralGTR ouvert. Les messages passent par notre relais chiffrés de bout en bout, il ne peut donc pas les lire."
       }
     },
     "pages": {

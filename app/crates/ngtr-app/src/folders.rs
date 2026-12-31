@@ -1,4 +1,4 @@
-//! Opening a project with one folder or several, or adding some to one (`folders-dialog.tsx`, `folders-machine.ts`). The
+//! Opening a project with one folder or several, or adding some to one. The
 //! host keeps the folders that were picked; the window gives back the ids it got for them.
 
 use std::path::PathBuf;

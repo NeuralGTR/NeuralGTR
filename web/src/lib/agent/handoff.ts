@@ -4,7 +4,7 @@
  * `continue_in_code`; in a browser signed in to the account the same request gives an `ngtr --from-chat` command
  * (lib/agent/terminal-handoff-machine.ts). The session's first message is the goal followed by the chat's latest messages, and the files
  * attached to them go along. The user always picks the project and confirms in the app's dialog
- * (components/chat/handoff-dialog.tsx, lib/agent/handoff-machine.ts); the model's call only opens it.
+ * (app/crates/ngtr-app/src/handoff.rs, lib/agent/handoff-machine.ts); the model's call only opens it.
  */
 
 import type { Attachment, ChatMessage } from "@/types/chat";

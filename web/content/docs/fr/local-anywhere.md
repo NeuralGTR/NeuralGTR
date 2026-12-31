@@ -5,7 +5,7 @@ section: models
 order: 1
 reviewed: 2026-12-10
 sources: docs/product/local-anywhere.md
-translated: 4978a9752fdc2070
+translated: adbecf365748d9cb
 ---
 
 Avec **Local Anywhere**, votre ordinateur fait tourner le modèle et vous discutez depuis votre téléphone, une tablette ou le navigateur d’un autre ordinateur. Il faut la version 0.2.0 ou plus récente de l’[application de bureau](/desktop-app). Si vous ne voyez pas le réglage, mettez l’application à jour.
@@ -13,7 +13,7 @@ Avec **Local Anywhere**, votre ordinateur fait tourner le modèle et vous discut
 ## Connecter un téléphone
 
 1. Dans l’application de bureau, ouvrez **Paramètres → Modèles → Sur cet ordinateur** et obtenez un [modèle local](/local-models).
-2. Activez **Local Anywhere** sur la même page.
+2. Sur la même page, **Local Anywhere** est activé dès le départ depuis la version 0.8.0. Dans une version plus ancienne, activez-le. Personne n’entre avant que vous ne connectiez ou n’autorisiez un appareil.
 3. Appuyez sur **Connecter un téléphone ou un navigateur** et scannez le code avec l’appareil photo de votre téléphone.
 4. Sur le téléphone, touchez **Commencer à discuter**. Les modèles de votre ordinateur sont dans le menu des modèles.
 

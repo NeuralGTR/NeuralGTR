@@ -5,7 +5,7 @@ section: models
 order: 1
 reviewed: 2026-12-10
 sources: docs/product/local-anywhere.md
-translated: 4978a9752fdc2070
+translated: adbecf365748d9cb
 ---
 
 Con **Local Anywhere**, tu equipo ejecuta el modelo y tú chateas desde el teléfono, una tableta o el navegador de otro equipo. Necesita la versión 0.2.0 o posterior de la [app de escritorio](/desktop-app). Si no ves el ajuste, actualiza la app.
@@ -13,7 +13,7 @@ Con **Local Anywhere**, tu equipo ejecuta el modelo y tú chateas desde el telé
 ## Conectar un teléfono
 
 1. En la app de escritorio, abre **Ajustes → Modelos → En este equipo** y consigue un [modelo local](/local-models).
-2. Activa **Local Anywhere** en la misma página.
+2. En la misma página, **Local Anywhere** está activado desde el principio a partir de la versión 0.8.0. En una versión anterior, actívalo. Nadie entra antes de que conectes o permitas un dispositivo.
 3. Pulsa **Conectar un teléfono o navegador** y escanea el código con la cámara del teléfono.
 4. En el teléfono, toca **Empezar a chatear**. Los modelos de tu equipo están en el menú de modelos.
 

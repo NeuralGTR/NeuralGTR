@@ -5,7 +5,7 @@ section: models
 order: 1
 reviewed: 2026-12-10
 sources: docs/product/local-anywhere.md
-translated: 4978a9752fdc2070
+translated: adbecf365748d9cb
 ---
 
 使用 **Local Anywhere**，由你的电脑运行模型，你在手机、平板或另一台电脑的浏览器上对话。它需要 0.2.0 或更新版本的[桌面应用](/desktop-app)。如果你看不到这个设置，请更新应用。
@@ -13,7 +13,7 @@ translated: 4978a9752fdc2070
 ## 连接手机
 
 1. 在桌面应用中，打开 **设置 → 模型 → 在这台电脑上**，获取一个[本地模型](/local-models)。
-2. 在同一页面上开启 **Local Anywhere**。
+2. 在同一页面上，**Local Anywhere** 从 0.8.0 版起一开始就是开启的。更早的版本需要你开启它。在你连接或允许某个设备之前，没有人能进入。
 3. 按下 **连接手机或浏览器**，用手机相机扫描二维码。
 4. 在手机上点按 **开始对话**。你电脑上的模型就在模型菜单中。
 

@@ -1,13 +1,13 @@
-//! The terminal panel's rules, against what the web app's give (`terminal.json`).
+//! The terminal panel's rules, by the cases in `terminal.json`.
 
 use ngtr_session::terminal::{Held, at_cursor, clean, key_bytes, push_history, rows, short_cwd, trim_output};
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 
 #[test]
-fn it_does_what_the_web_app_does() {
+fn it_keeps_to_the_cases() {
     let text = |v: &Value| v.as_str().unwrap().to_owned();
-    let file = include_str!("../../../fixtures/terminal.json");
+    let file = include_str!("terminal.json");
     let mut seen = 0;
     for row in file
         .lines()

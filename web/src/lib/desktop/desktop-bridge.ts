@@ -20,7 +20,6 @@ export interface Bridge {
   language?: string | null;
   call?: (channel: string, arg?: unknown) => Promise<Result<unknown>>;
   on?: (channel: string, fn: (data: unknown) => void) => () => void;
-  dropFolders?: (files: File[]) => Promise<Result<unknown>>;
 }
 
 export function desktopBridge(): Bridge | null {
@@ -49,22 +48,6 @@ export async function desktopCall<T>(channel: string, arg?: unknown): Promise<T>
   return r.value;
 }
 
-/** A folder the Code folders dialog gathered; the main process keeps its path, the page sends back only `id`. */
-export interface PickedFolder {
-  id: string;
-  name: string;
-  path: string;
-}
-
-/** Folders the user dropped on the page, handed to the main process (only real dropped files have a path). */
-export async function desktopDropFolders(files: File[]): Promise<PickedFolder[]> {
-  const b = desktopBridge();
-  if (!b?.dropFolders) throw new Error("This needs NeuralGTR Desktop.");
-  const r = (await b.dropFolders(files)) as Result<PickedFolder[]>;
-  if (!r.ok) throw new Error(r.error);
-  return r.value;
-}
-
 export function onDesktopEvent(channel: string, fn: (data: unknown) => void): () => void {
   return desktopBridge()?.on?.(channel, fn) ?? (() => {});
 }
@@ -83,7 +66,6 @@ export function setRemoteBridge(b: Bridge | null): void {
 
 /** Where NeuralGTR Code's calls go: a paired computer this browser works in, else this desktop app, else null. */
 export const codeBridge = (): Bridge | null => remote ?? desktopBridge();
-export const isRemoteCode = (): boolean => remote !== null;
 
 const onRemote = (fn: () => void) => {
   remoteListeners.add(fn);
@@ -97,11 +79,6 @@ export function useCodeBridge(): boolean {
     () => !!codeBridge(),
     () => false,
   );
-}
-
-/** True while this page works in a paired computer's Code (desktop-only controls are hidden then). */
-export function useRemoteCode(): boolean {
-  return useSyncExternalStore(onRemote, isRemoteCode, () => false);
 }
 
 /** Calls Code on this computer or the paired one; throws its error message. */

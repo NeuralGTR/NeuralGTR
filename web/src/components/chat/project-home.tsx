@@ -20,13 +20,11 @@ import {
   UploadIcon,
   UsersIcon,
 } from "@/components/ui/icons";
-import { useCodeState } from "@/lib/agent/sessions";
 import { errorSummary, estimateTokens, formatBytes, readAttachments } from "@/lib/chat/attachments";
-import { linkCode, projectChats, projectCodeSessions, projectMemories, unlinkCode } from "@/lib/chat/projects";
-import { codeCall, useDesktopBridge, type CodeProject } from "@/lib/desktop/desktop-bridge";
+import { projectChats, projectCodeSessions, projectMemories, unlinkCode } from "@/lib/chat/projects";
 import { projectShareApi } from "@/lib/sharing/projects";
 import type { SharedMember } from "@/lib/sharing/types";
-import type { SessionComputer, SyncedCodeSession } from "@/lib/sync/code-sessions";
+import type { SyncedCodeSession } from "@/lib/sync/code-sessions";
 import type { Conversation, KnowledgeBase, Memory, Project } from "@/types/chat";
 
 import { KnowledgeChoices } from "./knowledge-picker";
@@ -208,8 +206,6 @@ interface ProjectPanelsProps {
   onOpenChat: (id: string) => void;
   onAddMemory: (text: string) => void;
   onForgetMemory: (id: string) => void;
-  /** Opens one of the project's Code sessions, or a new one in its linked folder (desktop app). */
-  onOpenCode?: (codeProject: string, sessionId?: string) => void;
 }
 
 /**
@@ -222,9 +218,8 @@ export function ProjectPanels(props: ProjectPanelsProps) {
   const [tab, setTab] = useState<Tab>("chats");
   const chats = useMemo(() => projectChats(props.conversations, project.id), [props.conversations, project.id]);
   const memories = useMemo(() => projectMemories(props.memories, project.id), [props.memories, project.id]);
-  const desktop = useDesktopBridge();
   const codeCount = projectCodeSessions(project, props.codeSessions).length;
-  const showCode = desktop || !!project.code?.length;
+  const showCode = !!project.code?.length;
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "chats", label: t("tabs.chats"), count: chats.length },
@@ -287,7 +282,7 @@ export function ProjectPanels(props: ProjectPanelsProps) {
             {tab === "files" && <FilesTab project={project} bases={props.bases} onUpdate={props.onUpdate} />}
             {tab === "instructions" && <InstructionsTab key={project.id} project={project} onUpdate={props.onUpdate} />}
             {tab === "memory" && <MemoryTab memories={memories} memoryOn={props.memoryOn} onAdd={props.onAddMemory} onForget={props.onForgetMemory} />}
-            {tab === "code" && <CodeTab project={project} sessions={props.codeSessions} onUpdate={props.onUpdate} onOpen={props.onOpenCode} />}
+            {tab === "code" && <CodeTab project={project} sessions={props.codeSessions} onUpdate={props.onUpdate} />}
           </div>
         </div>
 
@@ -640,41 +635,17 @@ function CodeTab({
   project,
   sessions,
   onUpdate,
-  onOpen,
 }: {
   project: Project;
   sessions: SyncedCodeSession[];
   onUpdate: (fn: (p: Project) => Project) => void;
-  onOpen?: (codeProject: string, sessionId?: string) => void;
 }) {
   const t = useTranslations("chat.projectHome");
   const format = useFormatter();
   const now = useNow({ updateInterval: 60_000 });
-  const desktop = useDesktopBridge();
-  const code = useCodeState();
-  // This computer and its Code projects (desktop app only): what can be linked here.
-  const [here, setHere] = useState<{ computer: SessionComputer | null; projects: CodeProject[] } | null>(null);
-  useEffect(() => {
-    if (!desktop) return;
-    let live = true;
-    void Promise.all([codeCall<{ computer?: SessionComputer }>("code:info").catch(() => null), codeCall<CodeProject[]>("code:projects").catch(() => [])]).then(
-      ([info, projects]) => live && setHere({ computer: info?.computer ?? null, projects: projects.filter((p) => !p.worktreeOf && !p.scratch) }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [desktop]);
-  const link = here?.computer ? project.code?.find((l) => l.computer === here.computer!.id) : undefined;
-  // This computer's sessions in the linked folder come from the host, live; other computers' from account sync.
-  const local = link
-    ? Object.values(code.sessions)
-        .filter((s) => s.projectId === link.project && !s.lead && s.items.length > 0)
-        .map((s) => ({ id: s.id, title: s.title, updatedAt: s.updatedAt, where: link.computerName, local: true }))
-    : [];
-  const synced = projectCodeSessions(project, sessions)
-    .filter((s) => !local.some((l) => l.id === s.id))
-    .map((s) => ({ id: s.id, title: s.title, updatedAt: s.updatedAt, where: s.computer.name, local: false }));
-  const list = [...local, ...synced].sort((a, b) => b.updatedAt - a.updatedAt);
+  const list = projectCodeSessions(project, sessions)
+    .map((s) => ({ id: s.id, title: s.title, updatedAt: s.updatedAt, where: s.computer.name }))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
 
   return (
     <div className="flex flex-col gap-4">
@@ -687,39 +658,12 @@ function CodeTab({
               <span className="block truncate text-sm font-medium">{l.name}</span>
               <span className="block truncate text-xs text-muted">{t("code.on", { computer: l.computerName })}</span>
             </span>
-            {l.computer === here?.computer?.id && onOpen && (
-              <button type="button" onClick={() => onOpen(l.project)} className="shrink-0 rounded-full bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-foreground">
-                {t("code.newSession")}
-              </button>
-            )}
             <button type="button" onClick={() => onUpdate((p) => unlinkCode(p, l.computer))} className="shrink-0 rounded-full px-3 py-1.5 text-sm text-muted hover:bg-hover hover:text-foreground">
               {t("code.unlink")}
             </button>
           </li>
         ))}
       </ul>
-      {desktop && here?.computer && !link && (
-        <label className="flex flex-col gap-1.5 text-sm font-medium">
-          {t("code.linkHere", { computer: here.computer.name })}
-          <select
-            value=""
-            onChange={(e) => {
-              const p = here.projects.find((x) => x.id === e.target.value);
-              if (p) onUpdate((x) => linkCode(x, { computer: here.computer!.id, computerName: here.computer!.name, project: p.id, name: p.name }));
-            }}
-            className="h-10 rounded-xl border border-border bg-background px-3 text-sm font-normal outline-none focus:border-muted"
-          >
-            <option value="" disabled>
-              {here.projects.length ? t("code.pick") : t("code.noProjects")}
-            </option>
-            {here.projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
       {list.length > 0 ? (
         <section className="flex flex-col gap-2">
           <h3 className="text-sm font-medium">{t("code.sessions")}</h3>
@@ -733,14 +677,8 @@ function CodeTab({
                 </>
               );
               return (
-                <li key={s.id}>
-                  {s.local && link && onOpen ? (
-                    <button type="button" onClick={() => onOpen(link.project, s.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface">
-                      {row}
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-3 px-4 py-3">{row}</div>
-                  )}
+                <li key={s.id} className="flex items-center gap-3 px-4 py-3">
+                  {row}
                 </li>
               );
             })}
@@ -749,7 +687,7 @@ function CodeTab({
       ) : (
         project.code?.length ? <Empty icon={<CodeIcon size={18} />} title={t("code.emptyTitle")} /> : null
       )}
-      {!desktop && !project.code?.length && <Empty icon={<CodeIcon size={18} />} title={t("code.desktopOnly")} />}
+      {!project.code?.length && <Empty icon={<CodeIcon size={18} />} title={t("code.desktopOnly")} />}
     </div>
   );
 }

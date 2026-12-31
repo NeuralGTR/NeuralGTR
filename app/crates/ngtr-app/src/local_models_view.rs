@@ -1,5 +1,5 @@
-//! How Settings, Models, On this computer looks: `web/src/components/chat/local-models-settings.tsx` and
-//! `local-setup-card.tsx` beside it.
+//! How Settings, Models, On this computer looks, with the setup beside it
+//! (docs/product/local-models.md).
 
 use everglass::Color;
 use everglass::prelude::*;

@@ -271,8 +271,7 @@
     "https": "https://",
     "theNeuralgtrSiteWhere": "O site do NeuralGTR em que você tem (ou vai criar) sua conta.",
     "back": "Voltar",
-    "thisComputerSKeychain": "O chaveiro deste computador não está disponível, então você vai continuar conectado até sair do app.",
-    "signedInAs": "Conectado como {email}."
+    "thisComputerSKeychain": "O chaveiro deste computador não está disponível, então você vai continuar conectado até sair do app."
   },
   "linkDesktop": {
     "startFromTheApp": "Comece pelo app",

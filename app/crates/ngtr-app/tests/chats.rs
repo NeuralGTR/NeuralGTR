@@ -1891,6 +1891,7 @@ fn a_providers_model_takes_raw_fields_and_the_setup_goes_to_a_file() {
 fn to_models(s: &mut Session) {
     s.click("#setup-on").unwrap();
     s.click("#setup-without").unwrap();
+    s.click("#setup-on").unwrap();
 }
 
 #[test]
@@ -1934,7 +1935,75 @@ fn the_first_start_sets_up_the_look_and_the_account() {
     assert!(s.look().contains("sam@example.test"), "{}", s.look());
     assert_eq!(s.find("#saves-sync").unwrap().checked, Some(false));
     s.click("#setup-on").unwrap();
+    s.find("#starts-memory").unwrap();
+    s.click("#setup-on").unwrap();
     s.find("#route-local").unwrap();
+}
+
+#[test]
+fn the_first_start_shows_what_is_on_and_turns_it_off() {
+    let (mut s, stage) = open(chats_sample::start());
+    let mut api = chats_sample::start()["localApi"].clone();
+    api["on"] = json!(true);
+    part(&mut s, &stage, 1, "localApi", api.clone());
+    part(
+        &mut s,
+        &stage,
+        2,
+        "welcome",
+        json!({ "pick": null, "missing": null, "working": false, "error": null }),
+    );
+    s.click("#setup-on").unwrap();
+    stage.take();
+    s.click("#setup-without").unwrap();
+    // The host is asked for what the window doesn't know yet.
+    let asked =
+        |o: &Out| matches!(o, Out::Call(_, "counting:get", _)) || matches!(o, Out::Call(_, _, Some(arg)) if arg["type"] == "anywhere");
+    assert_eq!(stage.take().iter().filter(|o| asked(o)).count(), 2);
+
+    for (id, call) in [
+        ("api", json!({ "type": "local.api", "change": { "on": false } })),
+        ("memory", json!({ "type": "settings", "change": { "memory": false } })),
+        ("autoSearch", json!({ "type": "settings", "change": { "autoSearch": false } })),
+        (
+            "computerAccess",
+            json!({ "type": "settings", "change": { "computerAccess": false } }),
+        ),
+        ("counting", json!({ "on": false })),
+    ] {
+        let id = format!("#starts-{id}");
+        assert_eq!(s.find(&id).unwrap().checked, Some(true), "{id}");
+        stage.take();
+        s.click(&id).unwrap();
+        let said: Vec<Value> = stage
+            .take()
+            .into_iter()
+            .filter_map(|o| if let Out::Call(_, _, arg) = o { arg } else { None })
+            .collect();
+        assert!(said.contains(&call), "{id}: {said:?}");
+    }
+    s.find("#starts-anywhere").unwrap();
+
+    // Without a keychain there is no key, so there is nothing to switch.
+    api["keychain"] = json!(false);
+    part(&mut s, &stage, 3, "localApi", api);
+    assert!(s.find("#starts-api").is_err());
+}
+
+#[test]
+fn a_computer_that_no_recommended_model_fits_is_told_why() {
+    for (missing, words) in [("memory", "with this computer's memory"), ("disk", "enough free disk space")] {
+        let (mut s, stage) = open(chats_sample::start());
+        part(
+            &mut s,
+            &stage,
+            1,
+            "welcome",
+            json!({ "pick": null, "missing": missing, "working": false, "error": null }),
+        );
+        to_models(&mut s);
+        assert!(s.find("#route-local").unwrap().name.contains(words), "{}", s.look());
+    }
 }
 
 #[test]
@@ -2094,7 +2163,7 @@ fn the_first_start_and_tips_can_be_read_everywhere() {
             let mut s = everglass::test(desk);
             s.set(size).unwrap();
             s.settle();
-            for step in ["#setup-on", "#setup-without", ""] {
+            for step in ["#setup-on", "#setup-without", "#setup-on", ""] {
                 bad.extend(s.audit().into_iter().map(|f| format!("{language} {size} before {step:?}: {f:?}")));
                 if !step.is_empty() {
                     s.click(step).unwrap();

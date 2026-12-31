@@ -56,9 +56,6 @@ export function transition(state: ConnectState, event: ConnectEvent): { state: C
   }
 }
 
-/** The server being worked on, for the busy label on its row. */
-export const busyName = (s: ConnectState): string | null => (s.status === "working" ? s.name : null);
-
 /** A saved server as it goes back in a save: its stored values kept (null), nothing retyped. */
 export function keepInput(v: McpServerView): McpServerInput {
   return v.type === "stdio"

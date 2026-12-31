@@ -488,7 +488,7 @@ resolves the path inside the project (symlinks included) and opens only `.html`,
 
 ## File previews
 
-A click on a file in **Files** shows it there, without another app (`components/code/file-preview.tsx`), and follows
+A click on a file in **Files** shows it there, without another app (`app/crates/ngtr-app/src/preview.rs`), and follows
 the file as the agent changes it:
 
 | File | Shown as | Biggest |
@@ -1277,7 +1277,7 @@ put in the server's `Authorization` header wins over a sign-in.
 
 A server may ask you for something while one of its tools runs (elicitation: "Which project?", "Confirm the
 booking"). The app offers this to servers (`capabilities.elicitation`) and shows the form in the app window
-(`components/chat/mcp-form-dialog.tsx`), naming the server, with **Send** and **Decline**:
+(`app/crates/ngtr-app/src/server_form.rs`), naming the server, with **Send** and **Decline**:
 
 - Only the flat forms the protocol defines: text (with email, URL and date formats, lengths and choices), numbers
   and yes/no, at most 20 fields. A server that sends anything else is declined; the form shown is exactly what is
@@ -1344,7 +1344,7 @@ The page is written by someone else, so it is treated like any website:
   accepted: it would be text for the model that you never saw.
 
 The checks are in `web/src/lib/tools/mcp-apps.ts` and `desktop/src/code/mcp-host.ts`, the frame in
-`web/src/components/chat/app-frame.tsx` (`mcp-app.tsx` for an MCP server's page, `plugin-panel.tsx` for a [plugin's](#panels)).
+`app/crates/ngtr-app/src/frames.rs` (an MCP server's page, and a [plugin's](#panels)).
 
 ## MCP servers in chats
 
@@ -1370,7 +1370,7 @@ the tools of **your** servers and [connectors](connectors.md) to any model, the 
 ## Terminal
 
 **Inspector → Terminal** (or **⌃`**, which you can [change](web.md#keyboard-shortcuts), or **Terminal** in the session's header) is a shell in the project folder
-(`components/code/terminal-panel.tsx`; the app's side is `desktop/src/code/terminal.ts`). One per project: it
+(`app/crates/ngtr-app/src/terminal.rs`; the app's side is `desktop/src/code/terminal.ts`). One per project: it
 keeps running when you switch sessions or close the Inspector, and **when you quit or restart the app**: the
 next launch picks the same shell up, with its screen, recent output, folder and a command that is still running. It
 ends when you press **Close** in the panel, remove the project, turn the sandbox on or off, or type `exit` (and with
@@ -1622,7 +1622,7 @@ An automation runs a prompt, [a command](#automations-that-run-a-command) or [a 
 you approved, or both in a project, on a schedule or [when an MCP server says something
 changed](#automations-started-by-an-mcp-server), with no one at the machine (`web/src/lib/agent/automations.ts`, run by
 the agent host). Open one from a project's menu → **Automations…**
-(`components/code/automations-dialog.tsx`).
+(`app/crates/ngtr-app/src/automations.rs`).
 
 - **Schedule:** every so many minutes (at least 15), at a time of day on chosen weekdays, or on a
   [cron schedule](#cron-schedules).
@@ -2243,7 +2243,7 @@ editor's updates), `projects.ts` (the folders one process works in, shared with 
 
 ## Settings
 
-**Settings → Code** (`web/src/components/chat/code-settings.tsx`, stored by `web/src/lib/agent/code-settings.ts`)
+**Settings → Code** (`app/crates/ngtr-app/src/code_settings.rs`, stored by `web/src/lib/agent/code-settings.ts`)
 holds Code's defaults; changes apply from the next message. Signed in, they follow the account to your other computers
 ([sync.md](sync.md#what-syncs)), except permissions for new sessions, computer access and your own permission rules,
 which stay on each computer:
@@ -3288,7 +3288,7 @@ Background app control never took the screen, so a turn's end only closes its [l
 
 **Setting up on macOS.** macOS asks the user to allow two things: **Accessibility** (input, and seeing which app is
 where) and **Screen Recording** (screenshots). When a screen tool finds one missing, the app window opens **Set up screen
-control** (`web/src/components/chat/screen-setup-dialog.tsx`, also under **Settings → Tools → Screen control → Set up**): each
+control** (`app/crates/ngtr-app/src/screen_setup.rs`, also under **Settings → Tools → Screen control → Set up**): each
 permission with its state, checked every moment and when you come back to the window, and **Open Settings**, which opens
 that pane of **System Settings → Privacy & Security** with NeuralGTR already listed. For Screen Recording that listing
 comes from asking macOS the documented way (`CGRequestScreenCaptureAccess`, through `ngtr-input`, which macOS counts as
@@ -3380,7 +3380,7 @@ ends, 20 seconds after the model's last `app_*` call, or when background control
 
 - The main process sends the pictures (`screen:live`, `watchLive` in `desktop/src/code/screen.ts`) only to NeuralGTR's
   own windows, and only of the window the model is using; the page checks each one where it enters
-  (`parseLive` in `web/src/lib/desktop/live-view.ts`, a pure machine driven by `hooks/use-app-live.ts`).
+  (`app/crates/ngtr-app/src/live.rs`).
 - **Show window** brings that window to the front for the user (`screen:show-app`, the helper's `show`). It acts only on
   the window the view shows at that moment, never on one the page names, and the model has no tool for it: background
   control never takes the screen on its own. If the app has closed or the system refuses, the card says so.

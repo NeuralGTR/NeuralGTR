@@ -6,16 +6,11 @@ import { sessionActivity } from "@/lib/agent/activity";
 import { mediaKinds } from "@/lib/media/media";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import dynamic from "next/dynamic";
-import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
-import { codeCall, isRemoteCode, useRemoteCode, type CodeProject } from "@/lib/desktop/desktop-bridge";
-import { useLocalModels } from "@/hooks/use-local-models";
+import type { ModelInfo } from "@/lib/chat/api-client";
+import { codeCall, type CodeProject } from "@/lib/desktop/desktop-bridge";
 import { useSessionTabs } from "@/hooks/use-session-tabs";
-import { useElsewhere } from "@/lib/elsewhere/link";
-import { onDeviceConnections } from "@/lib/models/device-providers";
-import { afterDeleted, chooseModel } from "@/lib/models/model-choice";
-import { withCustomModels, type ModelOptions } from "@/lib/models/model-options";
-import { modelTitle } from "@/lib/models/model-strengths";
+import { chooseModel } from "@/lib/models/model-choice";
+import type { ModelOptions } from "@/lib/models/model-options";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import {
   addSession,
@@ -30,20 +25,13 @@ import {
 } from "@/lib/agent/sessions";
 import { searchSessions } from "@/lib/agent/session-search";
 import { teamOrder } from "@/lib/agent/team";
-import type { Attachment } from "@/types/chat";
-import type { HandoffStart } from "@/hooks/use-code-handoff";
 import type { WorkspaceContext } from "@/lib/chat/projects";
 import type { SessionComputer } from "@/lib/sync/code-sessions";
-import { CodeIcon, FolderIcon, PlusIcon, SidebarIcon } from "@/components/ui/icons";
+import { CodeIcon, SidebarIcon } from "@/components/ui/icons";
 import { CloudEntry } from "./cloud-entry";
 import { CODE_NEW_EVENT, CODE_SEARCH_EVENT } from "./code-events";
-import { AutomationsDialog } from "./automations-dialog";
-
-import { ElsewhereButton, ElsewhereNav } from "./elsewhere";
 import { ProjectGroup } from "./project-group";
 import { SessionView } from "./session-view";
-
-const FoldersDialog = dynamic(() => import("./folders-dialog").then((m) => m.FoldersDialog));
 
 const MODEL_KEY = "neuralgtr.code.model";
 const iconBtn = "flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground";
@@ -56,17 +44,7 @@ function readModel(): string {
   }
 }
 
-
-
 /** Where the workspace sits in the app's shell (components/chat/chat-app.tsx): the shared sidebar and its state. */
-/** A Code session to show (`sessionId`), or a new session in `projectId`; `key` makes each ask count once. */
-export interface CodeOpen {
-  key: string;
-  /** Left out: the session's own. */
-  projectId?: string;
-  sessionId?: string;
-}
-
 export interface CodeShell {
   /** The sidebar's middle part, where the projects list is rendered (a portal). */
   navSlot: HTMLElement | null;
@@ -78,36 +56,19 @@ export interface CodeShell {
   closeOnPhone: () => void;
   /** Send with Cmd/Ctrl+Enter (Settings → Responses → Send with). */
   modEnter?: boolean;
-  /** The model picker's extras, shared with chats: connect a provider (Settings → Models), any model id typed into
-   * the picker, and per-model options (Settings → Models). */
-  onConnect?: (where?: "local" | "computers" | "providers") => void;
-  /** Opens Settings → Browser. */
-  onBrowserSettings?: () => void;
-  customModels?: string[];
-  onCustomModel?: (id: string) => void;
+  /** Per-model options (Settings → Models), shared with chats. */
   modelOptions?: Record<string, ModelOptions>;
-  /** The NeuralGTR project a Code project on this computer is linked to, as context for its turns (docs/product/web.md#projects). */
+  /** The NeuralGTR project a Code project on the paired computer is linked to, as context for its turns (docs/product/web.md#projects). */
   workspace?: (computer: string | undefined, codeProject: string) => WorkspaceContext | undefined;
 }
 
 /**
- * NeuralGTR Code inside the desktop app (docs/product/code.md), shown in the same shell as
+ * A paired computer's NeuralGTR Code in a browser (docs/product/remote.md), shown in the same shell as
  * chats (same sidebar, width, account, Donate and Settings): projects (folders the user opened) and their
  * sessions in the sidebar, the session in the main column. Sessions keep running in the background while
  * another one is open, and while chats are open.
  */
-export function CodeWorkspace({
-  shell,
-  handoff,
-  onHandoffTaken,
-  open,
-}: {
-  shell: CodeShell;
-  handoff?: HandoffStart | null;
-  onHandoffTaken?: (key: string) => void;
-  /** A session to show, or a new one to start in a project, asked for outside Code (a project's page). */
-  open?: CodeOpen | null;
-}) {
+export function CodeWorkspace({ shell }: { shell: CodeShell }) {
   const t = useTranslations("code.codeWorkspace");
   const code = useCodeState();
   const [info, setInfo] = useState<{ sandbox: boolean; platform: string; computer?: SessionComputer }>({
@@ -117,31 +78,16 @@ export function CodeWorkspace({
   const [projects, setProjects] = useState<CodeProject[]>([]);
   // The project in use while no session is shown; with one, it is the session's.
   const [pickedProject, setProjectId] = useState<string | null>(null);
-  // The folders dialog: `null` opens a new project, a project adds folders to it (docs/product/code.md#projects-with-several-folders).
-  const [foldersFor, setFoldersFor] = useState<{ project: CodeProject | null } | null>(null);
-  // The editors installed on this computer, for "Open in …" (docs/product/code.md#opening-in-your-editor).
-  const [editors, setEditors] = useState<{ id: string; name: string }[]>([]);
-  useEffect(() => {
-    if (!isRemoteCode()) codeCall<{ id: string; name: string }[]>("code:editors").then(setEditors, () => undefined);
-  }, []);
-  const [listed, setModels] = useState<ModelInfo[]>([]);
+  const [models, setModels] = useState<ModelInfo[]>([]);
   const [lastModel, setModelState] = useState("");
   const [modelError, setModelError] = useState<string | null>(null);
-  // The chosen local model is loaded when the window opens; deleted, Code picks another here
-  // (docs/product/local-models.md).
-  useLocalModels("code", lastModel, () => setModelState((cur) => afterDeleted(listed, cur)));
   const sidebar = shell.sidebarOpen;
   const setSidebar = (open: boolean) => (open ? shell.openSidebar() : shell.closeOnPhone());
   const [error, setError] = useState<string | null>(null);
-  // Working in a paired computer's Code from a browser: the desktop-only controls are hidden (docs/product/remote.md).
-  const remote = useRemoteCode();
   // One session is shown at a time; Back goes to the one before (lib/agent/session-tabs.ts).
   const { state: tabs, send: sendTabs } = useSessionTabs(code.loaded ? code.sessions : null);
   const sessionId = tabs.active;
   const openSession = (id: string) => sendTabs({ type: "open", id });
-  // A paired computer has its own models, so ids typed on this device aren't added there.
-  const customModels = remote ? undefined : shell.customModels;
-  const models = useMemo(() => withCustomModels(listed, customModels ?? []), [listed, customModels]);
 
   useEffect(() => {
     void loadSessions();
@@ -156,20 +102,17 @@ export function CodeWorkspace({
   }, []);
 
   useEffect(() => {
-    const load = () =>
-      // A paired computer's turns run with its own models, so its picker lists those (docs/product/remote.md).
-      (isRemoteCode() ? codeCall<ModelInfo[]>("code:models") : fetchModels()).then(
-        (list) => {
-          setModels(list);
-          setModelError(null);
-          // Another computer doesn't know the model this browser used last.
-          const last = () => (isRemoteCode() && !list.some((m) => m.id === readModel()) ? "" : readModel());
-          setModelState((cur) => chooseModel(list, cur || last(), !cur, "code"));
-        },
-        (e: Error) => setModelError(e.message),
-      );
-    void load();
-    return onDeviceConnections(() => void load());
+    // A paired computer's turns run with its own models, so its picker lists those (docs/product/remote.md).
+    codeCall<ModelInfo[]>("code:models").then(
+      (list) => {
+        setModels(list);
+        setModelError(null);
+        // That computer may not know the model this browser used last.
+        const last = () => (list.some((m) => m.id === readModel()) ? readModel() : "");
+        setModelState((cur) => chooseModel(list, cur || last(), !cur, "code"));
+      },
+      (e: Error) => setModelError(e.message),
+    );
   }, []);
 
   const setModel = (id: string) => {
@@ -183,8 +126,6 @@ export function CodeWorkspace({
   };
 
   const [query, setQuery] = useState<string | null>(null);
-  /** The project whose Automations dialog is open. */
-  const [automationsFor, setAutomationsFor] = useState<string | null>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const sessions = useMemo(() => Object.values(code.sessions).sort((a, b) => b.updatedAt - a.updatedAt), [code.sessions]);
   const latest = sessions.find((s) => s.projectId === pickedProject && !s.archived);
@@ -199,13 +140,7 @@ export function CodeWorkspace({
   const model = session?.model && models.some((m) => m.id === session.model) ? session.model : lastModel;
 
   // Continued from the synced sessions (components/code/synced-code.tsx): open that session once it's in the view.
-  const [wanted, setWanted] = useState<string | null>(() => (remote ? takeOpenAfterConnect() : null));
-  // Asked for from outside Code.
-  const [asked, setAsked] = useState<string | null>(null);
-  if (open?.sessionId && open.key !== asked) {
-    setAsked(open.key);
-    setWanted(open.sessionId);
-  }
+  const [wanted, setWanted] = useState<string | null>(() => takeOpenAfterConnect());
   const wantedSession = wanted ? code.sessions[wanted] : undefined;
   if (wantedSession) {
     // Set while rendering (React's way to follow a change): the session opens in this same render.
@@ -226,10 +161,9 @@ export function CodeWorkspace({
     setProjectId(p.id);
     sendTabs({ type: "open", id: createSession(p.id).id });
   };
-  // In this app, the folders dialog; on a paired computer (docs/product/remote.md) its own native dialog asks there.
+  // The computer asks in its own dialog, there (docs/product/remote.md).
   const openFolder = async () => {
     setError(null);
-    if (!isRemoteCode()) return setFoldersFor({ project: null });
     try {
       const p = await codeCall<CodeProject | null>("code:add-project");
       if (p) opened(p);
@@ -249,38 +183,6 @@ export function CodeWorkspace({
       if (window.matchMedia("(max-width: 767px)").matches) setSidebar(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
-    }
-  };
-
-  const removeProject = async (p: CodeProject) => {
-    if (!window.confirm(p.scratch ? t("confirmRemoveScratch", { name: p.name, root: p.root }) : t("confirmRemoveProject", { name: p.name }))) return;
-    for (const s of sessions) if (s.projectId === p.id) deleteSession(s.id);
-    await codeCall("code:remove-project", { project: p.id }).catch(() => undefined);
-    setProjects((list) => list.filter((x) => x.id !== p.id));
-    if (projectId === p.id) {
-      setProjectId(projects.find((x) => x.id !== p.id)?.id ?? null);
-    }
-  };
-
-  // A project's other folders (docs/product/code.md#projects-with-several-folders), kept with the project for every
-  // session in it: added in the folders dialog, taken out from the project's menu.
-  const removeFolder = async (p: CodeProject, folder: string) => {
-    try {
-      await codeCall<CodeProject>("code:remove-folder", { project: p.id, folder });
-    } catch (e) {
-      window.alert(e instanceof Error ? e.message : String(e));
-    }
-    setProjects(await codeCall<CodeProject[]>("code:projects"));
-  };
-
-  // A folder that was moved, renamed or deleted, found again in the desktop app's own dialog
-  // (docs/product/code.md#when-a-folder-moves). The project keeps its id, so its sessions stay with it.
-  const findFolder = async (p: CodeProject, folder: string) => {
-    try {
-      const moved = await codeCall<CodeProject>("code:relocate-folder", folder === p.root ? { project: p.id } : { project: p.id, folder });
-      setProjects((list) => list.map((x) => (x.id === moved.id ? moved : x)));
-    } catch (e) {
-      window.alert(e instanceof Error ? e.message : String(e));
     }
   };
 
@@ -342,41 +244,6 @@ export function CodeWorkspace({
   /** Whether a project's commands run in the sandbox: where the platform has one, once turned on. */
   const sandboxOn = (p: CodeProject) => info.sandbox && p.sandbox === true;
 
-  // A chat's task handed to Code (docs/product/web.md#continue-in-code): a new session in the chosen project, whose
-  // first message goes out as soon as the session has a model (SessionView `start`). The project list is read again,
-  // since the dialog may have opened a folder this window hasn't listed yet.
-  const [start, setStart] = useState<{ sessionId: string; text: string; attachments: Attachment[] } | null>(null);
-  const takenHandoff = useRef<string | null>(null);
-  useEffect(() => {
-    if (!handoff || takenHandoff.current === handoff.key) return;
-    takenHandoff.current = handoff.key;
-    codeCall<CodeProject[]>("code:projects").then(
-      (list) => {
-        onHandoffTaken?.(handoff.key);
-        setProjects(list);
-        const p = list.find((x) => x.id === handoff.projectId);
-        if (!p) return window.alert(t("handoffProjectGone"));
-        const s = createSession(p.id);
-        setProjectId(p.id);
-        sendTabs({ type: "open", id: s.id });
-        setStart({ sessionId: s.id, text: handoff.text, attachments: handoff.attachments });
-      },
-      (e: Error) => {
-        onHandoffTaken?.(handoff.key);
-        window.alert(e.message);
-      },
-    );
-  }, [handoff, onHandoffTaken, sendTabs, t]);
-
-
-  // A project's page opens one of its Code sessions, or starts one in its linked folder (docs/product/web.md#projects).
-  const takenOpen = useRef<string | null>(null);
-  useEffect(() => {
-    if (!open || takenOpen.current === open.key) return;
-    takenOpen.current = open.key;
-    if (!open.sessionId && open.projectId) sendTabs({ type: "open", id: createSession(open.projectId).id });
-  }, [open, sendTabs]);
-
   // ⌘O: a new session in the open project (or a new folderless one); ⌘K: find a session by name.
   const newRef = useRef<(tab?: boolean) => void>(() => undefined);
   useEffect(() => {
@@ -433,31 +300,11 @@ export function CodeWorkspace({
 
   const nav = (
     <>
-      <div className="flex flex-col px-3 pb-2">
-        {!remote && (
-          <button
-            type="button"
-            onClick={() => void openFolder()}
-            title={t("openFoldersHint")}
-            className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
-          >
-            <FolderIcon size={17} />
-            {t("openFolder")}
-          </button>
-        )}
-        {!remote && (
-          <button
-            type="button"
-            onClick={() => void startScratch()}
-            className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium hover:bg-hover"
-          >
-            <PlusIcon size={17} />
-            {t("startWithoutAFolder")}
-          </button>
-        )}
-        <ElsewhereNav />
-        {shell.cloud && <CloudEntry row />}
-      </div>
+      {shell.cloud && (
+        <div className="flex flex-col px-3 pb-2">
+          <CloudEntry row />
+        </div>
+      )}
       {query !== null && (
         <div className="px-3 pb-2">
           <input
@@ -509,55 +356,15 @@ export function CodeWorkspace({
               if (archived) sendTabs({ type: "close", id: s.id });
             }}
             onNewWorktree={() => void newWorktreeSession(p)}
-            onReveal={() => void codeCall("code:reveal", { project: p.id })}
-            editors={editors}
-            onOpenEditor={(editor) => void codeCall("code:open-editor", { project: p.id, editor }).catch((e: unknown) => window.alert(e instanceof Error ? e.message : String(e)))}
-            onAddFolder={() => setFoldersFor({ project: p })}
-            onRemoveFolder={(folder) => void removeFolder(p, folder)}
-            onFindFolder={(folder) => void findFolder(p, folder)}
-            onNetwork={(on) => void setNetwork(p, on)}
-            canSandbox={info.sandbox}
-            onSandbox={(on) => void setSandbox(p, on)}
-            onRemove={() => void removeProject(p)}
-            onAutomations={() => setAutomationsFor(p.id)}
           />
         ))}
       </nav>
     </>
   );
 
-  const automationsProject = projects.find((p) => p.id === automationsFor);
-  const automationsCtx = automationsProject && ctx ? { ...ctx, project: automationsProject } : null;
-
-  // The strip is there as soon as there is a tab; with none, the page below offers what to do.
-
   return (
     <>
       {shell.navSlot && createPortal(nav, shell.navSlot)}
-      {foldersFor && (
-        <FoldersDialog
-          open
-          project={foldersFor.project}
-          onClose={() => setFoldersFor(null)}
-          onSaved={(p) => {
-            const adding = !!foldersFor.project;
-            setFoldersFor(null);
-            if (adding) void codeCall<CodeProject[]>("code:projects").then(setProjects, () => undefined);
-            else opened(p);
-          }}
-        />
-      )}
-      <AutomationsDialog
-        open={!!automationsFor}
-        onClose={() => setAutomationsFor(null)}
-        ctx={automationsCtx}
-        modelName={(id) => modelTitle({ id }, shell.modelOptions?.[id]?.alias)}
-        onOpenSession={(sid) => {
-          setAutomationsFor(null);
-          if (automationsProject) setProjectId(automationsProject.id);
-          openSession(sid);
-        }}
-      />
       <main className="flex min-w-0 flex-1 flex-col">
         {project && session ? (
           <SessionView
@@ -568,7 +375,6 @@ export function CodeWorkspace({
             mainRoot={project.root}
             worktreeGone={!!session.workProjectId && !workProject}
             missing={project.missing}
-            onFindFolder={remote ? undefined : (folder) => void findFolder(project, folder)}
             onWorktreeRemoved={() => session.workProjectId && forgetWorktree(session.workProjectId)}
             running={!!code.running[session.id]}
             pending={code.running[session.id]?.pending ?? null}
@@ -576,9 +382,6 @@ export function CodeWorkspace({
             onOpenSidebar={() => setSidebar(true)}
             ctx={ctx}
             models={models}
-            onConnect={remote ? undefined : shell.onConnect}
-            onBrowserSettings={shell.onBrowserSettings}
-            onCustomModel={remote ? undefined : shell.onCustomModel}
             modelOptions={shell.modelOptions}
             model={model}
             onModel={setModel}
@@ -593,8 +396,6 @@ export function CodeWorkspace({
             working={sessions.filter((s) => s.lead === session.id && code.running[s.id]).map((s) => ({ id: s.id, title: s.title, doing: sessionActivity(s.items, s.todos, { running: true, waiting: !!code.running[s.id]?.pending }).text }))}
             onOpenSession={openSession}
             onNew={() => sendTabs({ type: "open", id: createSession(project.id, session.mode === "plan" ? (session.workMode ?? "ask") : session.mode).id })}
-            start={start?.sessionId === session.id ? start : undefined}
-            onStarted={() => setStart(null)}
           />
         ) : project ? (
           <NoSession
@@ -632,7 +433,7 @@ function NoSession({
   const t = useTranslations("code.codeWorkspace");
   return (
     <>
-      <header data-titlebar="main" data-sidebar-closed={sidebarOpen ? undefined : ""} className="flex h-16 shrink-0 items-center px-3">
+      <header className="flex h-16 shrink-0 items-center px-3">
         {!sidebarOpen && (
           <button type="button" onClick={onOpenSidebar} aria-label={t("openSidebar")} className={iconBtn}>
             <SidebarIcon />
@@ -665,10 +466,9 @@ function Empty({
   hasProjects: boolean;
 }) {
   const t = useTranslations("code.codeWorkspace");
-  const elsewhere = useElsewhere().on;
   return (
     <>
-      <header data-titlebar="main" data-sidebar-closed={sidebarOpen ? undefined : ""} className="flex h-16 shrink-0 items-center px-3">
+      <header className="flex h-16 shrink-0 items-center px-3">
         {!sidebarOpen && (
           <button type="button" onClick={onOpenSidebar} aria-label={t("openSidebar")} className={iconBtn}>
             <SidebarIcon />
@@ -684,18 +484,12 @@ function Empty({
           {t("openAFolderYou")}
         </p>
         <div className="flex flex-wrap justify-center gap-2 max-sm:w-full max-sm:flex-col">
-          {/* Working on another computer: only its own way to open a folder there. */}
-          {!elsewhere && (
-            <>
               <button type="button" onClick={onScratch} title={t("startWithoutAFolderHint")} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
                 {t("startWithoutAFolder")}
               </button>
               <button type="button" onClick={onOpen} title={t("openFoldersHint")} className="min-h-11 rounded-full border border-border px-5 text-sm font-medium hover:bg-hover">
                 {t("openFolder")}
               </button>
-            </>
-          )}
-          <ElsewhereButton />
         </div>
         {error && <p className="text-sm text-danger">{error}</p>}
       </div>

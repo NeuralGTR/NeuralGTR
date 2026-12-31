@@ -5,7 +5,7 @@ section: apps
 order: 10
 reviewed: 2026-12-29
 sources: docs/product/desktop-core.md
-translated: 6dceaf2624e627e1
+translated: d817874046172f19
 ---
 
 NeuralGTR Desktop es la forma principal de usar NeuralGTR: todo el espacio de trabajo como una app en tu equipo, más lo que un navegador no puede hacer.
@@ -49,11 +49,12 @@ Una nueva versión llega a todos en una semana más o menos. **Buscar actualizac
 
 ## Primer uso
 
-La primera vez que se abre, la app se configura en tres pasos cortos:
+La primera vez que se abre, la app se configura en unos pocos pasos cortos:
 
 1. **Su aspecto**: sistema, claro, oscuro o un tema de color.
 2. **Con cuenta o sin ella**: no la necesitas. Mantiene tus chats iguales en todos tus dispositivos, con una copia por si pierdes este equipo, y añade chats programados y compartidos. Eliges qué se puede guardar en ella antes de iniciar sesión.
-3. **Dónde se ejecutan tus chats**:
+3. **Qué está activado** (desde la versión 0.8.0): Local Anywhere, la API local para otras apps, la memoria, la búsqueda web automática, el acceso al equipo y las estadísticas de uso, cada uno con su interruptor.
+4. **Dónde se ejecutan tus chats**:
 
 | Opción | Qué pasa | Adónde van los mensajes |
 | --- | --- | --- |

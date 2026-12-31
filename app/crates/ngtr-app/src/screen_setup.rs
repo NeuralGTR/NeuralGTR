@@ -1,5 +1,5 @@
-//! Screen control's setup on macOS and its settings (docs/product/code.md#screen-control): `screen-setup-dialog.tsx` with
-//! the states of `screen-setup-machine.ts`, and `screen-control-settings.tsx`. The host knows what macOS allows, opens
+//! Screen control's setup on macOS and its settings (docs/product/code.md#screen-control).
+//! The host knows what macOS allows, opens
 //! System Settings and keeps what is set. It opens the dialog (`screen:setup`) when a tool finds a permission missing.
 
 use everglass::prelude::*;

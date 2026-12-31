@@ -271,8 +271,7 @@
     "https": "https://",
     "theNeuralgtrSiteWhere": "El sitio de NeuralGTR donde tienes (o crearás) tu cuenta.",
     "back": "Atrás",
-    "thisComputerSKeychain": "El llavero de este equipo no está disponible, así que tu sesión seguirá iniciada hasta que cierres la app.",
-    "signedInAs": "Sesión iniciada como {email}."
+    "thisComputerSKeychain": "El llavero de este equipo no está disponible, así que tu sesión seguirá iniciada hasta que cierres la app."
   },
   "linkDesktop": {
     "startFromTheApp": "Empieza desde la app",

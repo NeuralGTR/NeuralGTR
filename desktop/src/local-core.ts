@@ -33,6 +33,7 @@ import { LOAD_IN, LOAD_WHEN, type LoadIn, type LoadWhen } from "@/lib/models/loc
 import {
   CONTEXT_CHOICES,
   chosenContext,
+  cardOf,
   defaultGpu,
   draftFile,
   estimateSize,
@@ -48,6 +49,8 @@ import {
   needFor,
   notAModel,
   parseNvidiaSmi,
+  parseWindowsCards,
+  WINDOWS_CARDS,
   parseSearch,
   parseTree,
   pickQuant,
@@ -230,12 +233,12 @@ export function findLlamaServer(given: string | null): string | null {
   return candidates.find((c): c is string => !!c && existsSync(c)) ?? onPath(exe);
 }
 
-const run = (file: string, args: string[]) =>
-  new Promise<string>((resolve) => execFile(file, args, { timeout: 4000, windowsHide: true }, (err, out) => resolve(err ? "" : String(out))));
+const run = (file: string, args: string[], timeout = 4000) =>
+  new Promise<string>((resolve) => execFile(file, args, { timeout, windowsHide: true }, (err, out) => resolve(err ? "" : String(out))));
 
 let gpuProbe: Promise<Hardware["gpu"]> | null = null;
 
-/** The GPU llama.cpp would use, read once: Apple silicon, an NVIDIA card (nvidia-smi), or an AMD card's memory on Linux. */
+/** The GPU llama.cpp would use, read once: Apple silicon, an NVIDIA card (nvidia-smi), an AMD card's memory on Linux, or any card's on Windows. */
 export function probeGpu(): Promise<Hardware["gpu"]> {
   gpuProbe ??= (async () => {
     const own = defaultGpu(process.platform, process.arch, os.totalmem());
@@ -249,11 +252,12 @@ export function probeGpu(): Promise<Hardware["gpu"]> {
           const f = `/sys/class/drm/${card}/device/mem_info_vram_total`;
           if (/^card\d+$/.test(card) && existsSync(f)) best = Math.max(best, Number(readFileSync(f, "utf8").trim()) || 0);
         }
-        if (best > 0) return { name: "AMD GPU", vram: best, unified: false };
+        return cardOf("AMD GPU", best);
       } catch {
         // no AMD card
       }
     }
+    if (process.platform === "win32") return parseWindowsCards(await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_CARDS], 10_000));
     return null;
   })();
   return gpuProbe;
@@ -603,7 +607,7 @@ export function createLocalCore(o: CoreOptions) {
       found: findModels({ home: os.homedir(), platform: process.platform, env: process.env })
         .filter((f) => !list.some((m) => m.path === f.path))
         .filter((f) => f.engine !== "mlx" || mlxOn())
-        .map((f) => ({ id: f.id, name: f.name, size: f.size, app: f.app, engine: f.engine, fit: fitOf({ size: f.size }, { ...hw, freeDisk: null }) })),
+        .map((f) => ({ id: f.id, name: f.name, size: f.size, app: f.app, engine: f.engine, chats: jobsOf(f.engine, infoOf(f), null).includes("chat"), fit: fitOf({ size: f.size }, { ...hw, freeDisk: null }) })),
       mlx: { available: mlxOn(), installed: !!o.mlx?.python(), outdated: mlxOn() && !!o.mlx?.outdated() },
       engines: o.engines ? await o.engines.status() : null,
       cache: { gb: settings().cacheGb, size: cacheFiles().reduce((n, f) => n + f.size, 0) },
@@ -741,16 +745,18 @@ export function createLocalCore(o: CoreOptions) {
         quant = q.quant;
         const into = engine === "mlx" ? `${mlxFolderName(repo)}${path.sep}` : "";
         parts = q.files.map((f) => ({ url: resolveUrl(repo, f.path, HF_ORIGIN), name: into + path.basename(f.path), size: f.size }));
-        // Its encoder comes along unless the model runs worse with it (Settings can get it later); a speech model needs it.
+        // Its encoder comes along unless the model runs worse with it or the disk is too full (Settings can get it later); a speech model needs it.
         const encoder = engine === "mlx" ? null : encoderFile(files, q.files[0].path);
         noEncoder = engine !== "mlx" && !encoder;
         if (speech && !encoder) throw new Error(t("noSpeechFile", { name: label }));
-        if (encoder && (speech || fitOf({ size: q.size + encoder.size }, hw).level === fitOf(q, hw).level)) {
+        const both = encoder && fitOf({ size: q.size + encoder.size }, hw);
+        if (encoder && both && (speech || (both.level === fitOf(q, hw).level && !both.diskShort))) {
           added = { path: path.join(dir(), encoderFileName(repo, encoder.path)), size: encoder.size };
           parts.push({ url: resolveUrl(repo, encoder.path, HF_ORIGIN), name: path.basename(added.path), size: encoder.size });
         }
         // Its prediction layers come along when there is a GPU to run them on and room for them.
-        if (predictor && hw.gpu && fitOf({ size: q.size + (added?.size ?? 0) + predictor.size }, hw).level === "fits") {
+        const all = predictor && hw.gpu && fitOf({ size: q.size + (added?.size ?? 0) + predictor.size }, hw);
+        if (predictor && all && all.level === "fits" && !all.diskShort) {
           parts.push({ url: resolveUrl(repo, predictor.path, HF_ORIGIN), name: path.basename(predictor.path), size: predictor.size });
           draft = { path: path.join(dir(), path.basename(predictor.path)), size: predictor.size };
         }

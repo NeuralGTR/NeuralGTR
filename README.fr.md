@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img alt="NeuralGTR Desktop en action : un graphique produit par un modèle sur cet ordinateur, le sélecteur de modèles, une réponse de recherche Web avec ses sources, Code qui corrige deux tests en échec, et Paramètres → Modèles" src="docs/images/demo.gif" width="100%">
+  <img alt="NeuralGTR Desktop en action : un graphique produit par un modèle sur cet ordinateur, le sélecteur de modèles, les modifications d’une session Code et Paramètres → Modèles" src="docs/images/demo.gif" width="100%">
 </p>
 
 **NeuralGTR** fonctionne avec n’importe quel modèle : un modèle qui tourne sur votre propre ordinateur, votre propre clé pour un fournisseur ou

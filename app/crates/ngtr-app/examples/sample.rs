@@ -1,5 +1,5 @@
 //! The window with made-up sessions and no host: `cargo run -p ngtr-app --example sample -- --look`, or `--agent`, `--picture`.
-//! `NGTR_SAMPLE_CHATS=start` or `talk` shows the chats, empty or with one open; `project` or `others` a project's page, `signed-in` (with
+//! `NGTR_SAMPLE_CHATS=start` or `talk` shows the chats, empty or with one open; `readme` the one of the README's pictures; `project` or `others` a project's page, `signed-in` (with
 //! scheduled chats) or `waiting` the account so, `canvas` or `canvas-code` a document or code beside the chat.
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -9,9 +9,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok("welcome") => {
             let mut chats = ngtr_app::chats_sample::start();
             let pick = serde_json::json!({ "kind": "get", "name": "Qwen3.5 9B", "size": 5.7e9 });
-            chats["welcome"] = serde_json::json!({ "pick": pick, "working": false, "error": null });
+            chats["welcome"] = serde_json::json!({ "pick": pick, "missing": null, "working": false, "error": null });
             Some(chats)
         }
+        Ok("readme") => Some(ngtr_app::chats_sample::readme()),
         Ok("side") => Some(ngtr_app::chats_sample::side()),
         Ok("handoff") => Some(ngtr_app::chats_sample::handoff()),
         Ok("quotes") => Some(ngtr_app::chats_sample::quotes()),
@@ -42,6 +43,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         chats["settings"]["presets"] = ngtr_app::chats_sample::presets();
     }
     let (desk, stage) = ngtr_app::sample::desk_with(&language, ngtr_app::sample::view(), chats);
+    *stage.visuals.lock().expect("nothing else holds it yet") = ngtr_app::chats_sample::visuals();
     stage.links.store(true, std::sync::atomic::Ordering::Relaxed);
     let windows = ngtr_app::windows::Windows::new(&language, desk, ngtr_app::windows::Saved::default(), Box::new(|_| {}));
     everglass::run("NeuralGTR", windows)

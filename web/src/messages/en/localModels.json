@@ -113,7 +113,6 @@
     "listening": "Transcribing…",
     "listenFile": "Choose a recording",
     "listenNothing": "No speech heard.",
-    "listenUnreadable": "This file has no sound NeuralGTR can read. Try WAV, MP3, M4A or FLAC.",
     "listenKinds": "This recording can't be read. Choose a WAV, MP3 or FLAC file of up to 20 MB.",
     "micBlocked": "The microphone is blocked. Allow it in your system's privacy settings, then try again.",
     "listenUse": "Use it for voice input",

@@ -2,7 +2,7 @@
  * **Set it up** on Settings → Models → On this computer (docs/product/local-models.md#best-setup-for-this-computer): the
  * best recommended model for this computer, with the faster GPU engine first when this computer would get one, downloaded,
  * started and its speed checked, in one click. A pure machine (web/AGENTS.md#lifecycles-are-state-machines); the card in
- * components/chat/local-setup-card.tsx drives it, and the desktop app does each step.
+ * hooks/use-local-setup.ts drives it, and the desktop app does each step.
  */
 
 import type { GpuEngineName, LocalStatus, Suggestion } from "./local-models";

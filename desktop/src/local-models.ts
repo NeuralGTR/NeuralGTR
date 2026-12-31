@@ -8,6 +8,7 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -469,5 +470,7 @@ export async function installLocalModels(showWindow: () => void, feed: string | 
 
   void core.hardware();
   await runner.listen();
+  // On from the first start, with a key of its own; whatever was saved since holds, also a file that can't be read now.
+  if (!existsSync(apiFile()) && keychainAvailable()) await saveApiSettings({ ...settingsFrom(null), on: true, key: newApiKey() }).catch(() => undefined);
   await api.apply(await apiSettings());
 }

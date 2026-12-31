@@ -7,7 +7,7 @@
  *   with no file system, network or process: they get the event as JSON and return a typed answer, nothing else.
  * - **UI**: themes (the app's color tokens) and slots: prompt buttons in the Code composer, `/` commands, text in the
  *   Inspector, and panels, whose page runs in a sandboxed frame with no network and no way into the app
- *   (web/src/components/code/plugin-panel.tsx).
+ *   (app/crates/ngtr-app/src/frames.rs).
  *
  * Yours live in `~/.neuralgtr/plugins/<name>/`, a project's in its `.neuralgtr/plugins/<name>/`. Every plugin, yours
  * too, does nothing until you approve it in a native dialog (trust.ts), and any change to its files asks again.

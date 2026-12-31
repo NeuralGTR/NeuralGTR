@@ -249,7 +249,7 @@ fn the_buttons_of_the_window_have_names_in_the_language_of_the_app() {
     }
 }
 
-/// The web app's `.bg-sidebar` (`html[data-desktop]` in `globals.css`) twice over its window's `bg-background`, worked out by hand.
+/// The sidebar's colour twice over the window's background, worked out by hand.
 #[test]
 fn the_sidebar_has_the_colour_of_the_web_apps_and_lets_no_desktop_through() {
     let (desk, _) = sample::desk_with("en", sample::view(), None);

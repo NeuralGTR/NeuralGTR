@@ -37,14 +37,6 @@ const looking = () => document.visibilityState === "visible" && document.hasFocu
 /** Notifications need a secure page (not a plain-HTTP LAN address) and the user's permission. */
 export const canNotify = () => typeof window !== "undefined" && window.isSecureContext && "Notification" in window;
 
-/** Asks for notification permission (from a click: browsers ignore it otherwise); whether it was given. */
-export async function askToNotify(): Promise<boolean> {
-  if (!canNotify()) return false;
-  if (Notification.permission === "granted") return true;
-  if (Notification.permission === "denied") return false;
-  return (await Notification.requestPermission().catch(() => "denied")) === "granted";
-}
-
 export function announceInPage(a: Announcement, settings: AttentionSettings): void {
   if (looking()) return;
   if (settings.sound) chime(a.kind);

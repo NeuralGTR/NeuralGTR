@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_LOCALE, LOCALES, NAMESPACES, loadLocale, messagesFor } from "@/messages";
 
+import { textsUsed } from "./text-use";
+
 /**
  * Contracts of the message catalogs (docs/product/i18n.md#checks):
  * - every key the code asks for is a message in the English catalog, and every message is asked for somewhere;
@@ -109,14 +111,10 @@ function usedKeys() {
   }
   // The VS Code extension's package.json names `package` messages as %key% (vscode/scripts/build.mjs writes package.nls.json).
   for (const m of readFileSync(path.join(REPO, "vscode/package.json"), "utf8").matchAll(/"%(\w+)%"/g)) used.set(`vscode.package.${m[1]}`, "vscode/package.json");
-  // What only the native app says; its own tests check that the keys it reads are there.
+  // What only the desktop app says, whose Rust code puts many keys together from words of its own.
   for (const file of [...rustFiles(path.join(REPO, "app/crates")), path.join(REPO, "app/packaging/mac.mjs")]) {
-    const text = readFileSync(file, "utf8");
-    const take = (key: string) => english.has(key) && !used.has(key) && used.set(key, path.relative(REPO, file));
-    for (const m of text.matchAll(/"([a-z][\w-]*(?:\.\w+)+)"/g)) take(m[1]);
-    // `format!("desktop.updates.{key}")`, with the keys as words of the same file.
-    const words = [...text.matchAll(/"(\w+)"/g)].map((m) => m[1]);
-    for (const m of text.matchAll(/"([a-z][\w-]*(?:\.\w+)*\.)\{\w*\}"/g)) for (const w of words) take(m[1] + w);
+    const uses = textsUsed(readFileSync(file, "utf8"), true, parts);
+    for (const key of english.keys()) if (!used.has(key) && uses(key)) used.set(key, path.relative(REPO, file));
   }
   return { used, dynamic };
 }
@@ -127,6 +125,8 @@ const rustFiles = (dir: string): string[] =>
     .map((f) => path.join(dir, f));
 
 const english = leaves(messagesFor(DEFAULT_LOCALE) as unknown as Tree);
+/** The keys with messages below them. */
+const parts = new Set([...english.keys()].flatMap((key) => key.split(".").map((_, i, all) => all.slice(0, i).join("."))).filter(Boolean));
 
 describe("message catalogs", () => {
   const { used, dynamic } = usedKeys();

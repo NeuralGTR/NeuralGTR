@@ -15,9 +15,9 @@ export interface ShownPhone {
   access: Access;
   /** The phone turned notifications on (docs/product/phone.md#notifications). */
   notifications?: boolean;
-  /** For Code (phones-settings.tsx), or for the local models (anywhere-settings.tsx). */
+  /** For Code (devices_settings.rs), or for the local models (anywhere_settings.rs). */
   use?: PairingUse;
-  /** Another person let in by an invite, with the terms set for them (anywhere-guests.tsx). */
+  /** Another person let in by an invite, with the terms set for them. */
   guest?: GuestTerms;
   /** A guest's requests today. */
   usedToday?: number;

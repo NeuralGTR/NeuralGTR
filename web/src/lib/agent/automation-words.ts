@@ -1,7 +1,7 @@
 /**
  * Automations in words for the native app (docs/product/desktop-core.md#automations): its window asks the app's host, so
  * schedules, cron, time zones and dates are read by the same code as in the web app's dialog
- * (components/code/automation-fields.tsx).
+ * (app/crates/ngtr-app/src/automations.rs).
  */
 
 import { checkSchedule, describeSchedule, MAX_AUTOMATIONS, nextRuns, scriptLine, type Schedule } from "./automations";

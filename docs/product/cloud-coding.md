@@ -298,7 +298,7 @@ Offline, in CI, with the fake provider and the real relay code in memory:
 - `lib/cloud/cloud-sessions.test.ts`: sessions' links end to end (main-process driver, relay, real worker): calls,
   one run per session, refusals with no run, after **Stop and delete**, for another session, for a tool the worker
   doesn't have, a broker refusal, a worker at the wrong commit; `session-machine.test.ts` and
-  `cloud-choice-machine.test.ts` the two lifecycles.
+  the choice's own tests in `app/crates/ngtr-app` the two lifecycles.
 - `lib/agent/host.test.ts`: a cloud session's tools all go to `code:cloud-tool` and nothing to this computer, the tools
   it's offered, `session.cloud` only before the first message and never cleared, never from a paired device.
 - `desktop/src/code/host.test.ts` and `cloud-rules.test.ts`: every `code:cloud-*` call refused from another site, from
@@ -331,7 +331,7 @@ By hand, once a provider is chosen: one public commit, one command, then access 
 | Broker, routes, providers | `web/src/lib/server/cloud/broker.ts`, `providers.ts`, `modal-provider.ts`, `local-provider.ts`, `web/src/app/api/cloud/runs/route.ts` |
 | The worker program | `desktop/cli/cloud-worker.ts` (`ngtr cloud-worker`) |
 | The worker's tools and run length | `web/src/lib/cloud/worker-tools.ts` (kept apart so the agent host doesn't load the pairing code) |
-| Sessions: links, lifecycles | `web/src/lib/cloud/cloud-sessions.ts`, `session-machine.ts`, `cloud-choice-machine.ts` |
+| Sessions: links, lifecycles | `web/src/lib/cloud/cloud-sessions.ts`, `session-machine.ts` |
 | Sessions: the agent host | `web/src/lib/agent/host.ts` (`session.cloud`, `code:cloud-tool`), `tools.ts` (`CLOUD_SESSION_TOOLS`), `prompt.ts` |
-| Sessions: the window | `web/src/components/code/cloud-session.tsx`, `web/src/hooks/use-cloud-sessions.ts` |
+| Sessions: the window | `app/crates/ngtr-app/src/cloud.rs` |
 | Sessions: the main process | `desktop/src/code/cloud.ts`, `cloud-rules.ts`, `desktop/src/account.ts` (`accountJson`) |

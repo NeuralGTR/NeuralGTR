@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canOpen, displayPath, filesByTurn, folderEntries, withFolders } from "./files";
+import { displayPath, filesByTurn, folderEntries, withFolders } from "./files";
 import type { AgentItem } from "./loop";
 
 const tool = (name: string, path: string, before: string, status = "done"): AgentItem =>
@@ -21,13 +21,6 @@ describe("project files", () => {
     expect(displayPath("/home/sam/proj")).toBe("~/proj");
     expect(displayPath("C:\\Users\\sam\\proj")).toBe("~\\proj");
     expect(displayPath("/Volumes/x/proj")).toBe("/Volumes/x/proj");
-  });
-
-  it("offers Open for pages, images, PDFs and text only", () => {
-    expect(canOpen("index.html")).toBe(true);
-    expect(canOpen("docs/README.md")).toBe(true);
-    expect(canOpen("run.command")).toBe(false);
-    expect(canOpen("app.js")).toBe(false);
   });
 
   it("lists the files a turn created or changed, steering included", () => {

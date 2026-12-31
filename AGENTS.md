@@ -253,7 +253,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
 CONTRIBUTING.md, CLA.md, TRADEMARKS.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
 configs/mixes/        SFT data mixes for open-weight fine-tunes (`export-sft --mix`, e.g. v8.yaml; SFTConfig keys)
-scripts/readme/       screenshots.mjs (the README's demo GIF and the chat screenshot into docs/images/, headless Chrome + ffmpeg, no model called; docs/product/web.md#readme-images); desktop-stand-in.js the desktop bridge played with sample data for the demo
+scripts/readme/       demo.mjs (the README's demo GIF, drawn by the desktop app's sample without a window; needs ffmpeg) and screenshots.mjs (the browser app's chat screenshot, headless Chrome), both into docs/images/, no model called; docs/product/web.md#readme-images
 scripts/app-prompts/  Node bridge (bridge.mjs + loader hooks) that runs web/src/lib prompt code for app_prompts.py
 scripts/kaggle/       Kaggle staging, pretrain, fine-tune, preference (DPO/GRPO) and reasoning-trace (traces.py) notebook cells (docs/compute/kaggle.md, docs/models/fine-tuning.md, run log in docs/models/fine-tune-log.md,
                       version summary + needed changes in docs/models/model-versions.md)
@@ -267,7 +267,7 @@ docs/                 documentation, by topic; index in docs/README.md (docs/REA
   compute/            where training runs: kaggle, rent-gpu
   operations/         running it: services, hosting, security
   project/            decisions, roadmap, plan-2026-q4
-  images/             README demo GIF and chat screenshot (scripts/readme/screenshots.mjs) and code-shots/ (the Code page)
+  images/             README demo GIF and chat screenshot (scripts/readme/) and code-shots/ (the Code page)
 data/ checkpoints/ tokenizers/ exports/ reports/   generated artifacts, gitignored
 ```
 

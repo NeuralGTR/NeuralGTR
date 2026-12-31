@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { RunInfo } from "./cloud-machine";
-import { canStart, canStop, transition, type CloudSessionEvent, type CloudSessionState } from "./session-machine";
+import { canStop, transition, type CloudSessionEvent, type CloudSessionState } from "./session-machine";
 
 // A Code session's cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): every exit, and the
 // results of an older attempt ignored.
@@ -31,7 +31,6 @@ describe("a session's cloud computer", () => {
     ]);
     expect(s).toMatchObject({ status: "ended", why: "stopped", cleaned: true, error: null });
     expect(effects).toEqual(["start", "close-link", "stop"]);
-    expect(canStart(s)).toBe(true);
     expect(canStop(s)).toBe(false);
   });
 

@@ -24,7 +24,7 @@ uses the same pairing, channel and relay, with its own page and its own, separat
 
 ## Pairing a phone
 
-**Settings → Code → Phones and browsers** in NeuralGTR Desktop (`web/src/components/chat/phones-settings.tsx`):
+**Settings → Code → Phones and browsers** in NeuralGTR Desktop (`app/crates/ngtr-app/src/devices_settings.rs`):
 
 1. Type the **relay address**: the `https://` address of a NeuralGTR server that runs the relay (yours, or ours).
    `http://` is only accepted for `localhost`. The field remembers the last one.
@@ -196,8 +196,8 @@ awake while it's open (about $0.06 an hour, [hosting.md](../operations/hosting.m
 | Relay client (stream, backoff, posts) | `web/src/lib/pairing/relay-client.ts` |
 | Pairing type, phone commands, limits | `web/src/lib/pairing/pairing.ts` |
 | Phone page state machine, key store | `web/src/lib/pairing/phone-machine.ts`, `phone-store.ts`, `web/src/hooks/use-phone.ts` |
-| Pairing dialog state machine | `web/src/lib/pairing/pair-machine.ts` |
+| Pairing dialog | `app/crates/ngtr-app/src/joins.rs` |
 | Relay server and route | `web/src/lib/server/relay.ts`, `web/src/app/api/relay/[room]/route.ts` |
 | Host side: one connection per phone | `web/src/lib/agent/node/phones.ts` (in the agent host's process) |
 | Stored pairings, IPC | `desktop/src/code/agent-host.ts` (`phone:*` channels) |
-| UI | `web/src/components/pairing/phone-app.tsx`, `web/src/components/chat/phones-settings.tsx` |
+| UI | `web/src/components/pairing/phone-app.tsx`, `app/crates/ngtr-app/src/devices_settings.rs` |

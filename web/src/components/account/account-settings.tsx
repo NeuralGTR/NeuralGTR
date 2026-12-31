@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { Group, Row, secondaryBtn } from "@/components/chat/settings-controls";
 import { CopyButton } from "@/components/ui/copy-button";
-import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import { ago, api, ApiError, deviceName } from "@/lib/accounts/client";
 import { addPasskey, passkeyError, passkeysSupported } from "@/lib/accounts/passkeys";
 import type { AccountSection, GoogleResult } from "@/lib/accounts/settings-link";
@@ -105,24 +104,6 @@ function useAction(confirmNext?: string) {
 function ConfirmGoogle({ next }: { next: string }) {
   const t = useTranslations("account.accountPage");
   const a = useAction();
-  const site = useDesktopAccount().account?.server;
-  // NeuralGTR Desktop: the round trip has to happen in the browser's own session, so the change is made there.
-  if (site) {
-    return (
-      <div className="flex flex-col gap-2 rounded-lg border border-border px-3.5 py-3">
-        <p className="text-sm leading-5 text-muted">{t("confirmInYourBrowserHint")}</p>
-        <a
-          href={`${site}${next}`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-border px-4 text-sm hover:bg-hover"
-        >
-          <GoogleGlyph />
-          {t("confirmInYourBrowser")}
-        </a>
-      </div>
-    );
-  }
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border px-3.5 py-3">
       <p className="text-sm leading-5 text-muted">{t("confirmWithGoogleHint")}</p>
@@ -150,7 +131,6 @@ function Google({ data, onChange }: { data: AccountDetails; onChange: () => void
   const a = useAction(SECTION_PATHS.security);
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"connect" | "disconnect" | null>(null);
-  const site = useDesktopAccount().account?.server;
   const link = data.googleLink;
   const passwordless = !data.user.hasPassword;
   const close = () => {
@@ -179,18 +159,7 @@ function Google({ data, onChange }: { data: AccountDetails; onChange: () => void
     <Row title={t("google")} hint={link ? t("googleConnected", { email: link.email }) : t("googleHint")} stack>
       {a.notice}
       {link ? (
-        site ? (
-          // NeuralGTR Desktop: the round trip belongs to the browser's session, so it's managed on the service's site.
-          <a
-            href={`${site}/account?section=security`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-border px-4 text-sm hover:bg-hover"
-          >
-            <GoogleGlyph />
-            {t("manageGoogleInYourBrowser")}
-          </a>
-        ) : passwordless ? (
+        passwordless ? (
           <Notice kind="info">{t("setPasswordToDisconnect")}</Notice>
         ) : mode === "disconnect" ? (
           <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={submit}>
@@ -211,16 +180,6 @@ function Google({ data, onChange }: { data: AccountDetails; onChange: () => void
         )
       ) : passwordless ? (
         <Notice kind="info">{t("setPasswordFirst")}</Notice>
-      ) : site ? (
-        <a
-          href={`${site}/account?section=security`}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-border px-4 text-sm hover:bg-hover"
-        >
-          <GoogleGlyph />
-          {t("connectGoogleInYourBrowser")}
-        </a>
       ) : mode === "connect" ? (
         <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={submit}>
           <Field label={t("passwordToConnect")} type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
@@ -537,8 +496,6 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSupported(passkeysSupported());
   }, []);
-  // NeuralGTR Desktop: a passkey belongs to the service's web address, so it's added there, in the browser.
-  const site = useDesktopAccount().account?.server;
   const passwordless = !data.user.hasPassword;
   const list = data.passkeys;
   const close = () => {
@@ -605,7 +562,7 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
           ))}
         </ul>
       )}
-      {!supported && !site && <Notice kind="info">{t("thisBrowserCanT")}</Notice>}
+      {!supported && <Notice kind="info">{t("thisBrowserCanT")}</Notice>}
       {adding || removing ? (
         <form className="flex flex-col gap-3 sm:max-w-md" onSubmit={confirm}>
           {!passwordless && (
@@ -631,17 +588,7 @@ function Passkeys({ data, onChange }: { data: AccountDetails; onChange: () => vo
       ) : (
         <>
           {a.notice}
-          {site ? (
-            <a
-              href={`${site}/account`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-10 items-center gap-2 self-start rounded-full border border-border px-4 text-sm hover:bg-hover"
-            >
-              <KeyGlyph />
-              {list.length ? t("addAnotherPasskey") : t("addAPasskey")} {t("inYourBrowser")}
-            </a>
-          ) : supported && (
+          {supported && (
             <Button variant={list.length ? "secondary" : "primary"} className="self-start" onClick={() => setAdding(true)}>
               <KeyGlyph />
               {list.length ? t("addAnotherPasskey") : t("addAPasskey")}

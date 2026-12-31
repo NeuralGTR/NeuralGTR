@@ -662,7 +662,7 @@ impl Desk {
             .when(any, |c| c.child(links))
     }
 
-    /// A remote server that wants a sign-in, or has one (`McpSignIn` in `mcp-settings.tsx`).
+    /// A remote server that wants a sign-in, or has one.
     fn signing_in(&self, t: &Theme, s: &Extra) -> Option<El<Msg>> {
         if s.url.is_none() || !(s.needs_sign_in || s.signed_in) {
             return None;

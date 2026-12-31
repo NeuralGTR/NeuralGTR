@@ -1,6 +1,5 @@
-//! Settings: what is allowed without asking (`web/src/components/chat/remembered-settings.tsx`;
-//! docs/product/code.md#remembered-approvals), and what an organization's policy fixes (`ManagedPolicyRow` in
-//! `settings-page.tsx`; docs/product/code.md#managed-policy). The host keeps both and decides by them.
+//! Settings: what is allowed without asking (docs/product/code.md#remembered-approvals), and what an organization's policy fixes
+//! (docs/product/code.md#managed-policy). The host keeps both and decides by them.
 
 use everglass::prelude::*;
 use ngtr_chat::{ChatCommand, Policy, Remembered};

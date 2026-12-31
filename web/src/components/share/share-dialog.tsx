@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Notice } from "@/components/account/ui";
 import { IncognitoIcon, UsersIcon } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
-import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import { shareApi, shareUrl } from "@/lib/sharing/client";
 import type { SharedChatDetail } from "@/lib/sharing/types";
 import type { Conversation } from "@/types/chat";
@@ -44,7 +43,6 @@ export function ShareDialog(props: ShareDialogProps) {
   const t = useTranslations("share.shareDialog");
   const { open, onClose, conversation: c, meId } = props;
   // In NeuralGTR Desktop the chat is shared on the account's service, so the link points there, not at the app.
-  const base = useDesktopAccount().account?.server;
   const sharedId = c?.shared?.id;
   const [detail, setDetail] = useState<SharedChatDetail | null>(null);
   const [busy, setBusy] = useState(false);
@@ -152,7 +150,7 @@ export function ShareDialog(props: ShareDialogProps) {
           <PanelLabel>{t("generalAccess")}</PanelLabel>
           <GeneralAccess
             linkOn={detail ? (owner ? !!detail.link : detail.linkOn) : false}
-            url={detail?.link ? shareUrl(detail.link, base) : null}
+            url={detail?.link ? shareUrl(detail.link) : null}
             canManage={owner}
             busy={busy}
             hint={t("anyoneWithThisLink")}

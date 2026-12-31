@@ -943,7 +943,6 @@
     "start": "Iniciar",
     "starting": "Iniciando o computador na nuvem…",
     "cancel": "Cancelar",
-    "startError": "Não foi possível iniciar o computador na nuvem. Tente de novo.",
     "runsInCloud": "Roda na nuvem",
     "copy": "{repo} em {commit}",
     "none": "Nenhum computador na nuvem está rodando para esta sessão, então as ferramentas dela são recusadas. Nada roda neste computador no lugar.",

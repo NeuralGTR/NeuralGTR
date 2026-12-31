@@ -448,7 +448,7 @@
           "modelsOnly": "A connected browser gets your local models and nothing else: no files, no Code sessions, no API keys",
           "keepsWriting": "Lock your phone in the middle of a reply: your computer finishes it, and you read on where you left off",
           "twoWays": "Connect by scanning a code, or from a browser signed in to your account once you allow it on the computer",
-          "offUntil": "Off until you turn it on, and any device can be removed again in a click"
+          "offUntil": "Nobody gets in until you connect or allow a device, and you can remove it again in a click"
         }
       }
     },
@@ -753,7 +753,7 @@
       },
       "localOnMyPhone": {
         "q": "Can I use my computer's models from my phone?",
-        "a": "Yes, with Local Anywhere. Turn it on in the desktop app (Settings → Models → On this computer), scan the code with your phone, and your computer's models are in the phone's model menu. The computer has to be awake with NeuralGTR open. Messages go through our relay end-to-end encrypted, so it can't read them."
+        "a": "Yes, with Local Anywhere. Make sure it's on in the desktop app (Settings → Models → On this computer), scan the code with your phone, and your computer's models are in the phone's model menu. The computer has to be awake with NeuralGTR open. Messages go through our relay end-to-end encrypted, so it can't read them."
       }
     },
     "pages": {

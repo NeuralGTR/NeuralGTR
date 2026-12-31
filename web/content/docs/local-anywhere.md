@@ -12,7 +12,7 @@ With **Local Anywhere**, your computer runs the model and you chat from your pho
 ## Connect a phone
 
 1. In the desktop app, open **Settings → Models → On this computer** and get a [local model](/local-models).
-2. Turn on **Local Anywhere** on the same page.
+2. On the same page, **Local Anywhere** is on from the start since version 0.8.0. In an older version, turn it on. Nobody gets in before you connect or allow a device.
 3. Press **Connect a phone or browser** and scan the code with your phone's camera.
 4. On the phone, tap **Start chatting**. Your computer's models are in the model menu.
 

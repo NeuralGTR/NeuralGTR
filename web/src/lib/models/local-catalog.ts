@@ -22,6 +22,12 @@ export interface CatalogModel {
   rank: number;
   /** The files the repository has, by quantization, in GB (10^9 bytes). */
   sizes: Record<string, number>;
+  /**
+   * GB of the smallest size that are read for each word, where that is less than all of it (a mixture of experts). What
+   * decides the speed without a graphics card. From the file's header: all but the tables of words, and of the experts
+   * the part that answers at once.
+   */
+  reads?: number;
   /** The day it joined the list, YYYY-MM-DD: what the app tells the user about once. */
   added: string;
   /** Measured on the scoreboard; missing where we haven't run it. */
@@ -35,11 +41,11 @@ export interface Catalog {
 }
 
 /**
- * Open models to recommend, small to large (all Apache-2.0; repositories and sizes checked 2026-12-10). A new model is a
+ * Open models to recommend, small to large (all Apache-2.0; repositories and sizes checked 2026-12-10, `reads` 2026-12-31). A new model is a
  * row here with today's `added` and a new `updated`; the website serves it at once, the apps pick it up within a day.
  */
 export const BUNDLED_CATALOG: Catalog = {
-  updated: "2026-12-20",
+  updated: "2026-12-31",
   models: [
     { repo: "unsloth/Qwen3.5-2B-GGUF", name: "Qwen3.5 2B", rank: 1, sizes: { Q4_K_M: 1.28, Q8_0: 2.01 }, added: "2026-12-10" },
     {
@@ -52,10 +58,10 @@ export const BUNDLED_CATALOG: Catalog = {
     },
     { repo: "unsloth/Qwen3.5-9B-GGUF", name: "Qwen3.5 9B", rank: 4, sizes: { Q4_K_M: 5.68, Q8_0: 9.53 }, added: "2026-12-10" },
     { repo: "ggml-org/gemma-4-12B-it-GGUF", name: "Gemma 4 12B", rank: 3, sizes: { Q4_0: 7.22, Q8_0: 12.67 }, added: "2026-12-10" },
-    { repo: "ggml-org/gpt-oss-20b-GGUF", name: "gpt-oss 20B", rank: 5, sizes: { MXFP4: 12.11 }, added: "2026-12-10" },
+    { repo: "ggml-org/gpt-oss-20b-GGUF", name: "gpt-oss 20B", rank: 5, sizes: { MXFP4: 12.11 }, reads: 2.6, added: "2026-12-10" },
     { repo: "unsloth/Qwen3.8-27B-GGUF", name: "Qwen3.8 27B", rank: 6, sizes: { Q4_K_M: 16.56, Q8_0: 29.05 }, added: "2026-12-10" },
-    { repo: "ggml-org/Qwen3.6-35B-A3B-GGUF", name: "Qwen3.6 35B A3B", rank: 7, sizes: { Q4_K_M: 20.54, Q8_0: 36.9 }, added: "2026-12-10" },
-    { repo: "ggml-org/Qwen4-35B-A3B-GGUF", name: "Qwen4 35B A3B", rank: 8, sizes: { Q4_K_M: 32.9, Q8_0: 49 }, added: "2026-12-10" },
+    { repo: "ggml-org/Qwen3.6-35B-A3B-GGUF", name: "Qwen3.6 35B A3B", rank: 7, sizes: { Q4_K_M: 20.54, Q8_0: 36.9 }, reads: 2.7, added: "2026-12-10" },
+    { repo: "ggml-org/Qwen4-35B-A3B-GGUF", name: "Qwen4 35B A3B", rank: 8, sizes: { Q4_K_M: 32.9, Q8_0: 49 }, reads: 3.3, added: "2026-12-10" },
   ],
 };
 
@@ -101,7 +107,8 @@ export function catalogFrom(json: unknown): Catalog | null {
     const sizes = Object.fromEntries(Object.entries(m.sizes as Record<string, unknown>).filter(([q, gb]) => QUANT.test(q) && typeof gb === "number" && gb > 0 && gb < 1000)) as Record<string, number>;
     if (!Object.keys(sizes).length || models.some((x) => x.repo === m.repo)) continue;
     const score = scoreFrom(m.score);
-    models.push({ repo: m.repo, name: m.name.trim(), rank: m.rank, sizes, added: m.added, ...(score ? { score } : {}) });
+    const reads = typeof m.reads === "number" && m.reads > 0 && m.reads < 1000 ? m.reads : undefined;
+    models.push({ repo: m.repo, name: m.name.trim(), rank: m.rank, sizes, ...(reads ? { reads } : {}), added: m.added, ...(score ? { score } : {}) });
   }
   return models.length ? { updated: c.updated, models } : null;
 }

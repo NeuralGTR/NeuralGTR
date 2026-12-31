@@ -1,11 +1,11 @@
 "use client";
 
 import { useFormatter, useTranslations } from "next-intl";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LOCAL_WARM_MS } from "@/lib/chat/wait-status";
 import { isLocalLabel } from "@/lib/models/local-label";
 import { type ModelInfo } from "@/lib/chat/api-client";
-import { codeCall, desktopBridge, isRemoteCode, onDesktopEvent, type CodeProject } from "@/lib/desktop/desktop-bridge";
+import { codeCall, type CodeProject } from "@/lib/desktop/desktop-bridge";
 import { type ModelOptions } from "@/lib/models/model-options";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import type { AgentItem } from "@/lib/agent/loop";
@@ -45,17 +45,13 @@ import { displayPath, filesByTurn } from "@/lib/agent/files";
 import { sessionStats } from "@/lib/agent/stats";
 import { errorSummary, readAttachments } from "@/lib/chat/attachments";
 import type { Attachment } from "@/types/chat";
-import { AppLiveView } from "@/components/chat/app-live-view";
 import { AttachmentChip } from "@/components/chat/attachment-chip";
 import { ModelSwitchNote } from "@/components/chat/model-switch-note";
 import { modelSwitch } from "@/lib/chat/model-switch";
 import { MicButton } from "@/components/chat/mic-button";
 import { ContextMeter } from "@/components/chat/context-meter";
 import type { ContextInfo } from "@/lib/chat/context-info";
-import { agentReady, type Mode } from "@/lib/agent/tools";
-import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
-import { usePlugins } from "@/lib/desktop/plugins-client";
-import { allowedMode, modesFor } from "@/lib/managed-policy";
+import { agentReady, MODES, type Mode } from "@/lib/agent/tools";
 import { completeMention, mentionAt, mentionOptions, type MentionOption } from "@/lib/agent/mentions";
 import {
   matchCommands,
@@ -77,14 +73,12 @@ import { WaitLine } from "@/components/chat/message-bubble";
 import { SelectionToolbar } from "@/components/chat/selection-toolbar";
 import { SideQuestionPanel } from "@/components/chat/side-question-panel";
 import { ModelPicker } from "@/components/chat/model-picker";
-import { RunningModels } from "@/components/chat/running-models";
 import { MentionBackdrop } from "@/components/chat/mention-backdrop";
 import { useImageMentions } from "@/hooks/use-image-mentions";
 import { useModeText } from "@/hooks/use-mode-text";
-import { useShortcutKeys } from "@/hooks/use-shortcuts";
 import { useVoiceInput } from "@/hooks/use-voice-input";
 import { ArrowUpIcon, BookIcon, BulbIcon, ChatBubbleIcon, ClockIcon, CollapseIcon, FolderIcon, InfoIcon, PlusIcon, RefreshIcon, SidebarIcon, StopIcon } from "@/components/ui/icons";
-import { TurnFiles, reveal } from "./files-panel";
+import { TurnFiles } from "./files-panel";
 import { Inspector, type InspectorTab } from "./inspector";
 import { MentionMenu } from "./mention-menu";
 import { NoteRow } from "./note-row";
@@ -94,8 +88,6 @@ import { Lookups, ToolCard } from "./tool-card";
 import { GoalBar } from "./goal-bar";
 import { RedoLine, RewindMenu } from "./rewind-menu";
 import { WorktreeMenu } from "./worktree-menu";
-import { CloudBanner, CloudChoice } from "./cloud-session";
-import { useCloudSessions } from "@/hooks/use-cloud-sessions";
 
 /** What the app puts before a note it sends the model. */
 const APP_NOTE = /^\(Sent by NeuralGTR Code, not the user\.\)\s*/;
@@ -116,9 +108,8 @@ export function SessionView(props: {
   mainRoot: string;
   /** A worktree session whose worktree was removed: it can be read, not run. */
   worktreeGone: boolean;
-  /** The project's folders that aren't there any more, each shown with a way to find it again (not on a paired computer). */
+  /** The project's folders that aren't there any more; the computer itself finds them again. */
   missing?: string[];
-  onFindFolder?: (folder: string) => void;
   onWorktreeRemoved: () => void;
   running: boolean;
   pending: RunView["pending"];
@@ -128,9 +119,6 @@ export function SessionView(props: {
   models: ModelInfo[];
   model: string;
   onModel: (id: string) => void;
-  onConnect?: (where?: "local" | "computers" | "providers") => void;
-  onBrowserSettings?: () => void;
-  onCustomModel?: (id: string) => void;
   modelOptions?: Record<string, ModelOptions>;
   modelError: string | null;
   /** Commands run in the sandbox (the platform has one and it isn't turned off). */
@@ -146,21 +134,11 @@ export function SessionView(props: {
   working: { id: string; title: string; doing: string }[];
   onOpenSession: (id: string) => void;
   onNew: () => void;
-  /** A chat's task handed to this new session: sent as its first message once the session has a model. */
-  start?: { text: string; attachments: Attachment[] };
-  onStarted?: () => void;
 }) {
   const tr = useTranslations("code.codeWorkspace");
   const voiceText = useTranslations("composer.placeholder");
   const modeText = useModeText();
-  const { policy } = useManagedPolicy();
   const { session, project } = props;
-  // Composer buttons from turned-on plugins (docs/product/code.md#plugins): each fills in its prompt.
-  const { plugins } = usePlugins(project.id, props.running);
-  // Cloud sessions (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): this computer's own, never a paired one's.
-  const cloud = useCloudSessions();
-  const remoteCode = isRemoteCode();
-  const pluginPrompts = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "composer" ? [{ key: `${p.id}/${sl.label}`, label: sl.label, prompt: sl.prompt, plugin: p.name }] : [])));
   const [draft, setDraft] = useState(() => drafts.get(session.id)?.text ?? "");
   const voice = useVoiceInput(draft, setDraft);
   const [attachments, setAttachments] = useState<Attachment[]>(() => drafts.get(session.id)?.attachments ?? []);
@@ -173,27 +151,6 @@ export function SessionView(props: {
   const [dragging, setDragging] = useState(false);
   // The Inspector: each session opens on Overview, docked on wide windows; a drawer on narrow ones, opened from the header.
   const [inspector, setInspector] = useState<InspectorTab | null>(() => (wide() ? "overview" : null));
-  /** The file the Files tab previews; a turn's file list opens one there too. */
-  const [preview, setPreview] = useState<string | null>(null);
-  const showFile = (path: string) => {
-    setPreview(path);
-    setInspector("files");
-  };
-  // When the agent opens a page, its browser shows in the Inspector, so you see what it checks
-  // (docs/product/code.md#the-agent-browser). Wide windows only: on narrow ones it would cover the chat.
-  useEffect(
-    () =>
-      onDesktopEvent("code:browser-state", (d) => {
-        const s = d as { project?: string; opened?: boolean };
-        if (s.opened && s.project === project.id && wide()) setInspector("browser");
-      }),
-    [project.id],
-  );
-  // ⌃` opens and closes the terminal (docs/product/code.md#terminal), unless the user gave it other keys.
-  useShortcutKeys({ terminal: () => setInspector((t) => (t === "terminal" ? null : "terminal")) });
-  /** Sends a message as the user, for the pages others made (MCP apps, plugins' panels), which ask first; not while a turn runs. */
-  const { ctx } = props;
-  const say = props.running || !ctx ? undefined : (text: string) => void send(session.id, text, ctx, []);
   const scroller = useRef<HTMLDivElement>(null);
   const stick = useRef(true);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -206,17 +163,6 @@ export function SessionView(props: {
     if (el && stick.current) el.scrollTop = el.scrollHeight;
   }, [session.items]);
   useEffect(() => input.current?.focus(), []);
-  // A handed-off task (props.start) goes out as soon as there is a model to run it.
-  const { start: startMsg, onStarted } = props;
-  const startCtx = startMsg && !session.items.length ? props.ctx : null;
-  const started = useRef(false);
-  useEffect(() => {
-    if (!startCtx || !startMsg || started.current) return;
-    started.current = true;
-    void send(session.id, startMsg.text, startCtx, startMsg.attachments);
-    onStarted?.();
-  }, [startCtx, startMsg, onStarted, session.id]);
-
   const selected = props.models.find((m) => m.id === props.model);
   // Images also work with a model that can't see when one of our vision models can describe them.
   const vision = !!selected?.vision || !!imageDescriber(props.models, props.model);
@@ -266,30 +212,29 @@ export function SessionView(props: {
     input.current?.focus();
   };
 
-  // `@` mentions (docs/product/code.md#mentions): the project's files and references, read again each time the menu opens.
+  // `@` mentions (docs/product/code.md#mentions): the project's files, read again each time the menu opens. No references:
+  // a project's may need the computer's approval first.
   const [caret, setCaret] = useState(0);
-  const [mentionable, setMentionable] = useState<{ project: string; files: string[]; references: { name: string; source: string }[] } | null>(null);
+  const [mentionable, setMentionable] = useState<{ project: string; files: string[] } | null>(null);
   const at = matches.length || menuClosed ? null : mentionAt(draft, caret);
   const mentionOpen = at !== null;
   useEffect(() => {
     if (!mentionOpen) return;
     let live = true;
-    void Promise.all([
-      codeCall<string[]>("code:files", { project: project.id }).catch(() => [] as string[]),
-      // A paired device lists files only: a project's references may need the computer's approval first.
-      isRemoteCode() ? null : codeCall<{ references?: { name: string; source: string }[] }>("code:references", { project: project.id }).catch(() => null),
-    ]).then(([files, refs]) => {
-      if (live) setMentionable({ project: project.id, files: Array.isArray(files) ? files : [], references: Array.isArray(refs?.references) ? refs.references : [] });
-    });
+    void codeCall<string[]>("code:files", { project: project.id })
+      .catch(() => [] as string[])
+      .then((files) => {
+        if (live) setMentionable({ project: project.id, files: Array.isArray(files) ? files : [] });
+      });
     return () => {
       live = false;
     };
   }, [mentionOpen, project.id]);
   // A picture's name is done, not a path being typed.
   const listed = at && !images.names.includes(at.query) && mentionable?.project === project.id ? mentionable : null;
-  const mentions = at && listed ? mentionOptions(at.query, listed.files, listed.references) : [];
+  const mentions = at && listed ? mentionOptions(at.query, listed.files, []) : [];
   // Once the list is in, an `@` with nothing to offer says why instead of doing nothing (an empty new project, say).
-  const mentionEmpty = at && listed && !mentions.length ? { query: at.query, noFiles: !listed.files.length && !listed.references.length } : null;
+  const mentionEmpty = at && listed && !mentions.length ? { query: at.query, noFiles: !listed.files.length } : null;
   const pickMention = (o: MentionOption) => {
     if (!at) return;
     const done = completeMention(draft, caret, at.start, o.kind === "reference" ? o.name : o.path);
@@ -448,7 +393,7 @@ export function SessionView(props: {
   const entries = useMemo(() => transcriptEntries(items), [items]);
   // A turn's changed files, after the item that ends it (a folded run of lookups can be that item).
   const turnEnd = (id: string, last: boolean) =>
-    changedByTurn.has(id) && !(props.running && last) && <TurnFiles key={`files-${id}`} project={project} files={changedByTurn.get(id) ?? []} onPreview={showFile} folded={id !== lastTurnEnd} />;
+    changedByTurn.has(id) && !(props.running && last) && <TurnFiles key={`files-${id}`} project={project} files={changedByTurn.get(id) ?? []} folded={id !== lastTurnEnd} />;
   const stats = useMemo(() => sessionStats(items), [items]);
   const waiting = !!props.pending;
   const notTooSoon = useYesGuard(props.pending);
@@ -494,8 +439,6 @@ export function SessionView(props: {
         }}
       >
         <header
-          data-titlebar="main"
-          data-sidebar-closed={props.sidebarOpen ? undefined : ""}
           className="flex h-16 shrink-0 items-center gap-2 border-b border-border px-3 sm:px-4"
         >
           {!props.sidebarOpen && (
@@ -536,21 +479,14 @@ export function SessionView(props: {
                 </span>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => void reveal(project)}
-              title={tr("showInFinder")}
-              className="flex max-w-full items-center gap-1 truncate text-xs text-muted hover:text-foreground"
-            >
+            <p className="flex max-w-full items-center gap-1 truncate text-xs text-muted">
               <FolderIcon size={12} className="shrink-0" />
               <span className="truncate font-mono">{displayPath(project.root)}</span>
               <span className="shrink-0 max-sm:hidden">
                 {props.sandbox ? (project.network ? tr("sandboxNetworkOn") : tr("sandboxNoNetwork")) : tr("noSandbox")}
               </span>
-            </button>
+            </p>
           </div>
-          {/* The models running on this computer, as in chats (docs/product/local-models.md). */}
-          {!remoteCode && desktopBridge() && <RunningModels onManage={() => props.onConnect?.("local")} />}
           <button
             type="button"
             onClick={() => setInspector(inspector ? null : "overview")}
@@ -567,15 +503,6 @@ export function SessionView(props: {
           <div key={folder} className="px-4 pt-2 sm:px-6">
             <div role="alert" className="mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#d97706]/40 bg-[#d97706]/10 px-4 py-2 text-sm">
               <span className="min-w-0 flex-1 break-words">{tr("folderMissing", { path: displayPath(folder) })}</span>
-              {props.onFindFolder && (
-                <button
-                  type="button"
-                  onClick={() => props.onFindFolder?.(folder)}
-                  className="min-h-9 shrink-0 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground"
-                >
-                  {tr("findFolder")}
-                </button>
-              )}
             </div>
           </div>
         ))}
@@ -597,15 +524,10 @@ export function SessionView(props: {
                     ? tr("aScriptASmall")
                     : tr("fixABugAdd")}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => void reveal(project)}
-                  title={tr("showInFinder")}
-                  className="mt-3 inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border border-border px-3 font-mono text-[13px] hover:bg-hover"
-                >
+                <p className="mt-3 inline-flex min-h-9 max-w-full items-center gap-2 rounded-full border border-border px-3 font-mono text-[13px]">
                   <FolderIcon size={15} className="shrink-0 text-muted" />
                   <span className="truncate">{displayPath(project.root)}</span>
-                </button>
+                </p>
                 <div className="mx-auto mt-8 grid max-w-xl gap-2 text-left sm:grid-cols-3">
                   {[
                     [tr("summary.model"), selected ? modelTitle({ id: selected.id }, props.modelOptions?.[selected.id]?.alias) : tr("summary.pickModel")],
@@ -639,7 +561,6 @@ export function SessionView(props: {
                 <Item
                   item={it}
                   prev={items[i - 1]}
-                  app={{ project: project.id, session: session.id, say }}
                   running={props.running}
                   pending={props.pending?.toolId === it.id}
                   provider={selected?.provider?.label}
@@ -664,8 +585,6 @@ export function SessionView(props: {
                   </div>
                 ),
             )}
-            {/* The app the agent is using in the background, live while the turn runs (docs/product/code.md#the-live-view). */}
-            <AppLiveView active={!!props.running} />
             {props.running && !props.pending && items.at(-1)?.kind !== "assistant" && items.at(-1)?.kind !== "compaction" && <p className="animate-pulse text-sm text-muted">{tr("working")}</p>}
           </div>
         </div>
@@ -691,7 +610,6 @@ export function SessionView(props: {
               ))}
             </ul>
           )}
-          {!remoteCode && <CloudBanner session={session} projectId={project.id} status={cloud.status} />}
           <ModelSwitchNote
             change={props.running ? null : modelSwitch(lastWriter, selected, stats.tokens)}
             name={selected ? modelTitle({ id: selected.id }, props.modelOptions?.[selected.id]?.alias) : ""}
@@ -706,26 +624,6 @@ export function SessionView(props: {
           >
             <SlashMenu items={matches} active={Math.min(menuIndex, matches.length - 1)} onPick={pickCommand} onHover={setMenuIndex} />
             <MentionMenu items={mentions} active={Math.min(menuIndex, mentions.length - 1)} empty={mentionEmpty} onPick={pickMention} onHover={setMenuIndex} />
-            {pluginPrompts.length > 0 && !draft && (
-              // One row that scrolls sideways on a phone, so the buttons never wrap over the input.
-              <div className="-mx-1 mb-1.5 flex gap-1.5 overflow-x-auto px-1 pb-0.5 [scrollbar-width:none]">
-                {pluginPrompts.map((b) => (
-                  <button
-                    key={b.key}
-                    type="button"
-                    title={tr("fromThePlugin", { plugin: b.plugin })}
-                    onClick={() => {
-                      voice.typed();
-                      setDraft(b.prompt);
-                      input.current?.focus();
-                    }}
-                    className="shrink-0 rounded-full border border-border px-3 py-1.5 text-xs text-muted transition-colors hover:bg-hover hover:text-foreground max-md:py-2"
-                  >
-                    {b.label}
-                  </button>
-                ))}
-              </div>
-            )}
             {(attachments.length > 0 || reading > 0) && (
               <div className="mb-2 flex flex-wrap gap-2">
                 {attachments.map((a) => (
@@ -853,19 +751,18 @@ export function SessionView(props: {
               {/* The session's settings: beside the + where there is room, a row of their own above it where there isn't. */}
               <div className="flex min-w-0 items-center gap-1 @max-lg:order-first @max-lg:basis-full">
               <select
-                value={allowedMode(policy, session.mode)}
+                value={session.mode}
                 onChange={(e) => setMode(session.id, e.target.value as Mode)}
                 aria-label={tr("permissions")}
                 title={modeText[session.mode]?.hint}
                 className="min-w-0 truncate h-9 rounded-full bg-transparent px-2 text-sm text-muted hover:bg-hover hover:text-foreground"
               >
-                {modesFor(policy).map((m) => (
+                {MODES.map((m) => (
                   <option key={m.id} value={m.id}>
                     {modeText[m.id].label}
                   </option>
                 ))}
               </select>
-              {!remoteCode && desktopBridge() && <CloudChoice session={session} projectId={project.id} status={cloud.status} />}
               {(sessionAgents.length > 0 || session.agent) && (
                 <select
                   value={session.agent ?? ""}
@@ -909,14 +806,6 @@ export function SessionView(props: {
                   online={!props.modelError}
                   onChange={props.onModel}
                   options={props.modelOptions}
-                  onConnect={props.onConnect}
-                  onCustom={
-                    props.onCustomModel &&
-                    ((id) => {
-                      props.onCustomModel!(id);
-                      props.onModel(id);
-                    })
-                  }
                 />
                 <MicButton voice={voice} disabled={props.worktreeGone} />
                 {props.running ? (
@@ -1006,9 +895,6 @@ export function SessionView(props: {
               tab={inspector}
               onTab={setInspector}
               onClose={() => setInspector(null)}
-              preview={preview}
-              onPreview={setPreview}
-              onBrowserSettings={props.onBrowserSettings}
               session={session}
               project={project}
               mainRoot={props.mainRoot}
@@ -1029,7 +915,6 @@ export function SessionView(props: {
                 if (first) await rewind(session.id, first.id, project).catch((e: unknown) => window.alert(e instanceof Error ? e.message : String(e)));
               }}
               onDeleted={props.onDeleted}
-              say={say}
             />
           </div>
         </>
@@ -1057,8 +942,6 @@ function CompactionNote({ item }: { item: Extract<AgentItem, { kind: "compaction
 function Item(props: {
   item: AgentItem;
   prev?: AgentItem;
-  /** Where an MCP App a tool call shows belongs, and how it sends a message. */
-  app?: ComponentProps<typeof ToolCard>["app"];
   running: boolean;
   pending: boolean;
   /** The external provider of the session's model, for the wait line; unset for our own servers. */
@@ -1177,7 +1060,7 @@ function Item(props: {
       );
     }
     case "tool":
-      return <ToolCard item={it} app={props.app} onAnswer={props.pending ? props.onAnswer : undefined} onSecret={props.onSecret} onChoose={props.onChoose} />;
+      return <ToolCard item={it} onAnswer={props.pending ? props.onAnswer : undefined} onSecret={props.onSecret} onChoose={props.onChoose} />;
     case "plan":
       return (
         <div className="rounded-2xl border border-border p-4">

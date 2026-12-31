@@ -404,6 +404,12 @@ impl Setup {
         self.models = models;
     }
 
+    /// What the first start shows of the host's own switches.
+    pub fn load_switches(&self, out: &dyn Fn(Out)) {
+        crate::joins::tell(crate::joins::JoinAsk::Anywhere, ChatCommand::Anywhere, out);
+        call(Asked::Counting(None), "counting:get", None, out);
+    }
+
     pub fn act(&mut self, setting: Setting, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         let run = |command| ask(Asked::Done, command, out);
         match setting {

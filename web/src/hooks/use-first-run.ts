@@ -4,7 +4,7 @@ import { useCallback, useReducer, useRef, useState } from "react";
 
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
 import { FIRST_RUN_IDLE, firstRunBusy, firstRunTransition } from "@/lib/models/first-run-machine";
-import { firstRunPick, runFirstRun, type LocalStatus } from "@/lib/models/local-models";
+import { firstRunMissing, firstRunPick, runFirstRun, type LocalStatus } from "@/lib/models/local-models";
 
 /** Set once the welcome has been closed on this device. */
 export const WELCOME_KEY = "neuralgtr.welcome";
@@ -54,5 +54,5 @@ export function useFirstRun(status: LocalStatus | null) {
     dispatch({ type: "done", attempt });
     return r === "started";
   };
-  return { run, pick, setUp };
+  return { run, pick, missing: pick ? null : firstRunMissing(status), setUp };
 }

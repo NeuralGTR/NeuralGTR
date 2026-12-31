@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img alt="NeuralGTR Desktop en uso: un gráfico de un modelo en este equipo, el selector de modelos, una respuesta de búsqueda web con fuentes, Code arreglando dos pruebas que fallan, y Ajustes → Modelos" src="docs/images/demo.gif" width="100%">
+  <img alt="NeuralGTR Desktop en uso: un gráfico de un modelo en este equipo, el selector de modelos, los cambios de una sesión de Code y Ajustes → Modelos" src="docs/images/demo.gif" width="100%">
 </p>
 
 **NeuralGTR** funciona con cualquier modelo: uno que se ejecuta en tu propio equipo, tu propia clave de un proveedor o cualquier

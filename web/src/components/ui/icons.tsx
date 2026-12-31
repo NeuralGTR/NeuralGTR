@@ -171,12 +171,6 @@ export const CollapseIcon = (p: IconProps) => (
     <path d="M14 10l6-6M14 10V5.5M14 10h4.5M10 14l-6 6M10 14v4.5M10 14H5.5" />
   </Icon>
 );
-/** Two arrows pointing out: open a panel again. */
-export const ExpandIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M20 4l-6 6M20 4h-4.5M20 4v4.5M4 20l6-6M4 20h4.5M4 20v-4.5" />
-  </Icon>
-);
 
 export const MicIcon = (p: IconProps) => (
   <Icon {...p}>
@@ -423,12 +417,6 @@ export const KeyIcon = (p: IconProps) => (
     <path d="m10.8 12.2 9.2-9.2M17 6l3 3M14.5 8.5l2 2" />
   </Icon>
 );
-export const ChipIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <rect x="6" y="6" width="12" height="12" rx="2" />
-    <path d="M10 10h4v4h-4zM9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
-  </Icon>
-);
 export const SlidersIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
@@ -438,35 +426,9 @@ export const SlidersIcon = (p: IconProps) => (
   </Icon>
 );
 
-export function CloudIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M7 18.5a4.5 4.5 0 0 1-.4-8.98 5.75 5.75 0 0 1 11.1 1.2A3.95 3.95 0 0 1 17.5 18.5H7Z" />
-    </Icon>
-  );
-}
-
 export const LockIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x="5" y="11" width="14" height="9" rx="2.5" />
     <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-  </Icon>
-);
-export const SpeakerOffIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <path d="M11 5 6 9H3v6h3l5 4Z" />
-    <path d="m16 9.5 5 5M21 9.5l-5 5" />
-  </Icon>
-);
-export const ZoomInIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <circle cx="11" cy="11" r="7" />
-    <path d="m20 20-3.5-3.5M8 11h6M11 8v6" />
-  </Icon>
-);
-export const ZoomOutIcon = (p: IconProps) => (
-  <Icon {...p}>
-    <circle cx="11" cy="11" r="7" />
-    <path d="m20 20-3.5-3.5M8 11h6" />
   </Icon>
 );

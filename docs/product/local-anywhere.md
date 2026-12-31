@@ -23,7 +23,7 @@ relay are the ones [Code on your phone](phone.md) uses.
 
 ## Using it
 
-1. In NeuralGTR Desktop, get a model in **Settings → Models → On this computer** and turn on **Local Anywhere** there.
+1. In NeuralGTR Desktop, get a model in **Settings → Models → On this computer**. **Local Anywhere** is on there from the start.
 2. Press **Connect a phone or browser** and scan the code, or open the link in another browser. It works once, for 10 minutes.
 3. The page that opens connects and offers **Start chatting**. The computer's models are in the model picker, under
    **Local Anywhere**, with the computer's name.
@@ -49,11 +49,11 @@ model work with these ([providers.md](providers.md)).
 
 ## On the computer
 
-**Settings → Models → On this computer → Local Anywhere** (`web/src/components/chat/anywhere-settings.tsx`):
+**Settings → Models → On this computer → Local Anywhere** (`app/crates/ngtr-app/src/anywhere_settings.rs`):
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| Local Anywhere | off | Whether connected browsers are answered at all. Turning it off disconnects them; their pairings stay |
+| Local Anywhere | on (owner, 2026-12-31) | Whether connected browsers are answered at all. Nobody gets in before a device is connected or allowed. Turning it off disconnects them; their pairings stay |
 | Website or server | neuralgtr.com | Where the other device opens NeuralGTR; its relay is used |
 | Connected devices | none | Each with the day it connected and a remove button; 10 at most |
 | Browsers signed in to your account | Ask me | A native question on this computer, or **Let them in** with a notification |
@@ -178,4 +178,4 @@ So say "end-to-end encrypted between your phone and your computer". Don't say th
 | The extension's relay and its **Your computers** section | `extension/src/computers.ts`, `extension/src/pages/settings.ts` |
 | Which way a model request goes | `web/src/lib/chat/model-fetch.ts` |
 | Model ids and list | `web/src/lib/models/anywhere.ts`, `web/src/hooks/use-anywhere.ts` |
-| Screens | `web/src/components/chat/anywhere-settings.tsx`, `anywhere-computers.tsx`, `web/src/components/pairing/anywhere-page.tsx` (`/pair/models`) |
+| Screens | `app/crates/ngtr-app/src/anywhere_settings.rs`, `web/src/components/chat/anywhere-computers.tsx`, `web/src/components/pairing/anywhere-page.tsx` (`/pair/models`) |

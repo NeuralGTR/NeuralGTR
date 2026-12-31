@@ -1,4 +1,4 @@
-//! What an MCP server asks the user for while one of its tools runs (`mcp-form-dialog.tsx`, `mcp-form-machine.ts`).
+//! What an MCP server asks the user for while one of its tools runs.
 //! The host checks the answer again; without one the tool waits.
 
 use std::collections::VecDeque;

@@ -10,7 +10,7 @@ export const UNUSED: { why: string; keys: string }[] = [
   },
   {
     why: "Signing in, Google and passkeys are pages in the user's browser; the app opens them and hears how it went.",
-    keys: `account.authPage.* account.botCheck.* account.linkDesktop.* account.desktopSignIn.signedInAs account.accountPage.*
+    keys: `account.authPage.* account.botCheck.* account.linkDesktop.* account.accountPage.*
       account.accountMenu.signUp account.accountMenu.nudge account.accountMenu.maybeLater account.accountMenu.noThanks`,
   },
   {
@@ -23,12 +23,8 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: `code.codePage.* chat.modelPicker.yourComputer chat.modelPicker.yourComputerHint chat.handoffDialog.* chat.projectHome.code.desktopOnly chat.mcpApp.onlyDesktop
       settings.connectors.browserHint settings.connectors.getDesktop settings.connectors.ngtrCommand settings.about.web settings.about.webBuild settings.about.webUpdates
       settings.page.inThisBrowserThese settings.page.theNaturalVoiceKokoro settings.page.analyticsHint settings.page.analyticsGpc settings.skills.usedInYourChats settings.skills.importSkillMd settings.skills.downloadSkillMd
-      settings.searchBackend.searxngNote settings.searchBackend.neuralgtrSOwnSearch settings.code.aSystemNotificationWhen2 anywhere.computers.download anywhere.computers.relayOff
+      settings.searchBackend.searxngNote settings.searchBackend.neuralgtrSOwnSearch anywhere.computers.download anywhere.computers.relayOff
       chat.welcomeDialog.* chat.chatApp.freeAndPrivateNo2 chat.chatApp.loadingNeuralgtr common.languageMenu.site common.actions.reload`,
-  },
-  {
-    why: "Settings has the Browser section only once what it shows is known, so it can't fail to load there.",
-    keys: "settings.browser.cantLoad",
   },
   {
     why: "Said by macOS when it asks the user: the package carries them (app/packaging/mac.mjs).",
@@ -40,7 +36,7 @@ export const UNUSED: { why: string; keys: string }[] = [
   },
   {
     why: "The browser's New cloud computer, which the desktop app doesn't offer (chat-app.tsx); its own sessions there use code.cloudSession.",
-    keys: "code.cloudComputer.* code.cloudSession.startError",
+    keys: "code.cloudComputer.*",
   },
   {
     why: "What a commit or a branch does besides: the native card shows all that the call was given.",
@@ -77,7 +73,7 @@ export const UNUSED: { why: string; keys: string }[] = [
   },
   {
     why: "The same is said by another text, or by what is on the screen.",
-    keys: `code.inspector.confirmDelete chat.quizBlock.writing2 chat.markdown.quiz chat.markdown.flashcards chat.modelPicker.rankedFor chat.modelPicker.models localModels.try.listenUnreadable account.allowanceMeters.used2 settings.searchBackend.enterSearxngAddress
+    keys: `code.inspector.confirmDelete chat.quizBlock.writing2 chat.markdown.quiz chat.markdown.flashcards chat.modelPicker.rankedFor chat.modelPicker.models account.allowanceMeters.used2 settings.searchBackend.enterSearxngAddress
       settings.searchBackend.pasteYourKey share.shareDialog.privateChatsCanT share.shareDialog.sharingNeedsAccountsWhich common.actions.notNow chat.chatApp.closeSidebar ui.icons.neuralgtr`,
   },
 ];

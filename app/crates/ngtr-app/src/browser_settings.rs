@@ -1,4 +1,4 @@
-//! Settings, Browser (`web/src/components/chat/browser-settings.tsx`; docs/product/code.md#the-browser-profile): how the
+//! Settings, Browser (docs/product/code.md#the-browser-profile): how the
 //! built-in browser searches, and what the agent and websites may do. The host keeps it and confirms clearing it; without
 //! websites it answers nothing, and the section isn't there. Bringing sign-ins over is browser_import.rs's.
 

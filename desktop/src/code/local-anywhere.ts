@@ -1,11 +1,11 @@
 /**
  * Local Anywhere on this computer (docs/product/local-anywhere.md#on-the-computer): whether other browsers may use its
- * local models (off until the person turns it on), whether a browser of the same account gets them without asking,
+ * local models (on until the person turns it off; nobody gets in before a device is paired or allowed), whether a browser of the same account gets them without asking,
  * and keeping the computer awake while one does. The agent host serves the browsers (web/src/lib/agent/node/anywhere.ts);
  * this is the main process's part, which the page and the host can't decide.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { app, dialog, powerSaveBlocker } from "../app-host/system.js";
@@ -22,7 +22,9 @@ export interface AnywhereSettings {
   trust: ModelsTrust;
 }
 
-const OFF: AnywhereSettings = { on: false, awake: false, trust: "ask" };
+const DEFAULTS: AnywhereSettings = { on: true, awake: false, trust: "ask" };
+/** For a file that can't be read: it may have said no. */
+const OFF: AnywhereSettings = { ...DEFAULTS, on: false };
 const t = translator("desktop.anywhere", appLocale);
 const file = () => path.join(app.getPath("userData"), "local-anywhere.json");
 
@@ -34,6 +36,7 @@ export function anywhereFrom(v: unknown, was: AnywhereSettings = OFF): AnywhereS
 }
 
 export function loadAnywhere(): AnywhereSettings {
+  if (!existsSync(file())) return DEFAULTS;
   try {
     return anywhereFrom(JSON.parse(readFileSync(file(), "utf8")));
   } catch {

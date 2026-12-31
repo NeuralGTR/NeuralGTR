@@ -1,5 +1,5 @@
-//! Signing in from the chats, and the account at the foot of their sidebar: `account-menu.tsx` and `desktop-sign-in.tsx`
-//! in `web/src/components/account`. The sign-in itself is the main process's own (`desktop/src/account.ts`), in the browser.
+//! Signing in from the chats, and the account at the foot of their sidebar.
+//! The sign-in itself is the main process's own (`desktop/src/account.ts`), in the browser.
 
 use std::cell::RefCell;
 

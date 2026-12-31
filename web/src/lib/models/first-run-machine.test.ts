@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { FIRST_RUN_IDLE, firstRunBusy, firstRunError, firstRunTransition, type FirstRunEvent, type FirstRunState } from "./first-run-machine";
+import { FIRST_RUN_IDLE, firstRunBusy, firstRunTransition, type FirstRunEvent, type FirstRunState } from "./first-run-machine";
 import type { FirstRun } from "./local-models";
 
 const get: FirstRun = { kind: "get", repo: "unsloth/Qwen3-8B-GGUF", name: "Qwen3 8B", size: 5e9 };
@@ -35,7 +35,7 @@ describe("first run on this computer", () => {
 
   it("tells the card what to show", () => {
     const failed = run([{ type: "start", attempt: 1, pick: get }, { type: "failed", attempt: 1, error: "offline" }]);
-    expect([firstRunBusy(failed), firstRunError(failed)]).toEqual([false, "offline"]);
+    expect(firstRunBusy(failed)).toBe(false);
     expect(firstRunBusy(run([{ type: "start", attempt: 1, pick: get }]))).toBe(true);
   });
 });

@@ -33,13 +33,10 @@ import { settingsLink, withoutSettingsLink, type GoogleResult } from "@/lib/acco
 import { estimateTokens } from "@/lib/chat/attachments";
 import { chatContextInfo } from "@/lib/chat/context-info";
 import { contextUsage } from "@/lib/chat/context-usage";
-import { useLocalModels } from "@/hooks/use-local-models";
 import { ModelSwitchNote } from "@/components/chat/model-switch-note";
 import { modelSwitch } from "@/lib/chat/model-switch";
 import { useReadAhead } from "@/hooks/use-read-ahead";
 import { useRemoteOffer } from "@/hooks/use-remote-offer";
-import { afterDeleted } from "@/lib/models/model-choice";
-import { useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { activePreset, pickModel, pickPreset } from "@/lib/models/presets";
 import { waitLabel } from "@/lib/models/anywhere";
 import { modelTitle } from "@/lib/models/model-strengths";
@@ -50,7 +47,6 @@ import { conversationToMarkdown, downloadFile, fileSlug } from "@/lib/chat/chat-
 import { markSeen, normalizeSeen, type TipId } from "@/lib/feature-tips";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
 import { closePreview, usePreview } from "@/lib/visuals/preview";
-import { useWhatsNew } from "@/hooks/use-whats-new";
 import { useChatVoice } from "@/hooks/use-chat-voice";
 import { removeChat, useWorkspace } from "@/hooks/use-workspace";
 import { useIsClient } from "@/hooks/use-is-client";
@@ -61,15 +57,10 @@ import type { Project } from "@/types/chat";
 
 import { ActionMenu } from "./action-menu";
 import { DonateDialog } from "./donate-dialog";
-import { RunningModels } from "./running-models";
-import { McpFormDialog } from "./mcp-form-dialog";
-import type { CodeOpen } from "@/components/code/code-workspace";
-import { useCodeHandoff, type HandoffStart } from "@/hooks/use-code-handoff";
 import { useTerminalHandoff } from "@/hooks/use-terminal-handoff";
 import { requestHandoff } from "@/lib/agent/handoff";
 import { basesFor } from "@/lib/knowledge/knowledge";
 import { uuid } from "@/lib/secure-context";
-import { ScreenSetupDialog } from "./screen-setup-dialog";
 import { Composer } from "./composer";
 import { FeatureTips } from "./feature-tips";
 import { LocationPrompt } from "./location-prompt";
@@ -80,7 +71,6 @@ import { KnowledgePicker } from "./knowledge-picker";
 import { ProjectDialog } from "./project-dialog";
 import { projectChats, projectForCode, workspaceContext } from "@/lib/chat/projects";
 import { useWelcome } from "@/hooks/use-first-run";
-import { useLinkedWorkspaces } from "@/hooks/use-linked-workspaces";
 import { ProjectHeader, ProjectPanels, type PeopleAccess } from "./project-home";
 import { SearchDialog } from "./search-dialog";
 import type { ModelsTab } from "./models-settings";
@@ -88,10 +78,9 @@ import type { SettingsSection } from "./settings-page";
 import { Sidebar } from "./sidebar";
 import { useChatSkills } from "@/hooks/use-chat-skills";
 import { CODE_NEW_EVENT, CODE_SEARCH_EVENT } from "@/components/code/code-events";
-import { ElsewhereFrame } from "@/components/code/elsewhere";
-import { desktopBridge, useCodeBridge, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+import { useCodeBridge } from "@/lib/desktop/desktop-bridge";
 import { UpdateBanner } from "./update-banner";
-import { WelcomeDialog, type Route } from "./welcome-dialog";
+import { WelcomeDialog } from "./welcome-dialog";
 
 /*
  * Parts that aren't on screen when the chat opens load after it, in their own script, so the chat is ready sooner
@@ -101,9 +90,7 @@ import { WelcomeDialog, type Route } from "./welcome-dialog";
 const SettingsPage = dynamic(() => import("./settings-page").then((m) => m.SettingsPage), { ssr: false });
 const SchedulesDialog = dynamic(() => import("./schedules-dialog").then((m) => m.SchedulesDialog), { ssr: false });
 const VoiceMode = dynamic(() => import("./voice-mode").then((m) => m.VoiceMode), { ssr: false });
-const HandoffDialog = dynamic(() => import("./handoff-dialog").then((m) => m.HandoffDialog), { ssr: false });
 const TerminalHandoffDialog = dynamic(() => import("./terminal-handoff-dialog").then((m) => m.TerminalHandoffDialog), { ssr: false });
-const WhatsNewDialog = dynamic(() => import("./whats-new-dialog").then((m) => m.WhatsNewDialog), { ssr: false });
 const CanvasPanel = dynamic(() => import("./canvas-panel").then((m) => m.CanvasPanel), { ssr: false });
 const codeLoading = () => <div className="flex-1 bg-background" />;
 const CodePage = dynamic(() => import("@/components/code/code-page").then((m) => m.CodePage), { ssr: false, loading: codeLoading });
@@ -185,10 +172,9 @@ function ChatView({ initialView }: { initialView: AppView }) {
     setViewState(next);
   }, []);
   const [codeSlot, setCodeSlot] = useState<HTMLElement | null>(null);
-  const bridge = useDesktopBridge();
-  // Code's workspace runs here in the desktop app, or in a browser connected to a paired computer (docs/product/remote.md).
+  // Set while this browser is connected to a paired computer, whose Code the workspace shows (docs/product/remote.md).
   const codeHere = useCodeBridge();
-  const { on: remoteOn, served } = useRemoteOffer(bridge);
+  const { on: remoteOn, served } = useRemoteOffer();
   const onlyCode = served !== null;
   const goView = useCallback((next: AppView) => {
     // `ngtr serve` serves Code alone: there are no chats to go to (docs/product/remote.md#a-server-ngtr-serve).
@@ -211,18 +197,14 @@ function ChatView({ initialView }: { initialView: AppView }) {
     // It stays out of the first load (docs/product/web.md#loading-speed).
     if (codeOpened) return;
     const load = () =>
-      void (bridge
-        ? import("@/components/code/code-workspace")
-        : remoteOn
-          ? import("@/components/code/remote-code")
-          : import("@/components/code/code-page"));
+      void (remoteOn ? import("@/components/code/remote-code") : import("@/components/code/code-page"));
     if (typeof window.requestIdleCallback !== "function") {
       const id = window.setTimeout(load, 2000);
       return () => window.clearTimeout(id);
     }
     const id = window.requestIdleCallback(load, { timeout: 5000 });
     return () => window.cancelIdleCallback(id);
-  }, [codeOpened, bridge, remoteOn]);
+  }, [codeOpened, remoteOn]);
   const { account, features, user, me, sharingOn, sharedProjectsOn, chat } = useWorkspace();
   const { refresh: refreshAccount } = account;
   // Sharing (docs/product/sharing.md): which chat the share dialog is for, and what is being reported.
@@ -297,7 +279,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const [desktopOpen, setDesktopOpen] = useState(loadSidebarOpen);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  // The section Settings opens on (the model menu's Add buttons open Models, on its local or providers tab).
+  // The section Settings opens on (the model menu's Add buttons open Models, on its providers tab).
   const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
   const [modelsTab, setModelsTab] = useState<ModelsTab | undefined>(undefined);
   const [knowledgeOpen, setKnowledgeOpen] = useState(false);
@@ -313,7 +295,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   useEffect(() => {
     const link = session && settingsLink(window.location.search);
     if (!link) return;
-    if (!session.user && session.mode !== "off" && !desktopBridge()) {
+    if (!session.user && session.mode !== "off") {
       window.location.replace(`/login?next=${encodeURIComponent(`/account?section=${link.section}`)}`);
       return;
     }
@@ -347,38 +329,17 @@ function ChatView({ initialView }: { initialView: AppView }) {
     }
   }, []);
 
-  // A chat's task moved into a new Code session (docs/product/web.md#continue-in-code): the dialog's driver, and the
-  // session the Code workspace starts once it opens.
-  const [handoffStart, setHandoffStart] = useState<HandoffStart | null>(null);
-  // A Code session a project's page opened, or a new one in its linked folder (docs/product/web.md#projects).
-  const [codeOpen, setCodeOpen] = useState<CodeOpen | null>(null);
-  const onHandoffStart = useCallback(
-    (s: HandoffStart) => {
-      setHandoffStart(s);
-      goView("code");
-    },
-    [goView],
-  );
-  const handoff = useCodeHandoff(!!bridge, onHandoffStart);
-  // Outside the desktop app, a chat signed in to the account continues in ngtr (docs/product/web.md#continue-in-code).
-  const terminalHandoff = useTerminalHandoff(!bridge && !!user && account.info?.mode !== "off");
+  // A chat signed in to the account continues in ngtr (docs/product/web.md#continue-in-code).
+  const terminalHandoff = useTerminalHandoff(!!user && account.info?.mode !== "off");
   const codeWorkspace = (
     <CodeWorkspace
-      handoff={handoffStart}
-      onHandoffTaken={(key) => setHandoffStart((h) => (h?.key === key ? null : h))}
-      open={codeOpen}
       shell={{
         navSlot: codeSlot,
-        // In a browser only: the desktop app can't reach the cloud computer's link yet (docs/product/cloud-coding.md#whats-left).
-        cloud: !bridge && account.info?.cloudCoding === true,
+        cloud: account.info?.cloudCoding === true,
         sidebarOpen: sidebarVisible,
         openSidebar: () => (isDesktop ? toggleDesktop(true) : setMobileOpen(true)),
         closeOnPhone: () => setMobileOpen(false),
         modEnter: chat.settings.sendKey === "mod-enter",
-        onConnect: (where) => openSettings("models", where),
-        onBrowserSettings: bridge ? () => openSettings("browser") : undefined,
-        customModels: chat.settings.customModels,
-        onCustomModel: (model) => chat.setSettings((s) => ({ ...s, customModels: [...s.customModels.filter((id) => id !== model), model].slice(-50) })),
         modelOptions: chat.settings.modelOptions,
         workspace: (computer, codeProject) => {
           const p = projectForCode(chat.projects, computer, codeProject);
@@ -389,7 +350,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   );
   const codeFrame = (content: ReactNode) => (
     <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-background" inert={!isDesktop && mobileOpen}>
-      <header data-titlebar="main" data-sidebar-closed={desktopOpen ? undefined : ""} className="flex h-16 shrink-0 items-center px-3 sm:px-4">
+      <header className="flex h-16 shrink-0 items-center px-3 sm:px-4">
         <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("openSidebar")} className={`${iconBtn} md:hidden`}>
           <SidebarIcon />
         </button>
@@ -409,7 +370,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
     </main>
   );
   const { newChat } = chat;
-  // Code in this shell (desktop app): ⌘O / ⌘K and the File menu's New and Search go to Code's sessions.
+  // While a paired computer's Code is open, New and Search go to its sessions.
   const inCode = view === "code" && (codeHere || onlyCode);
   /** A project's page: a blank chat in it (docs/product/web.md#projects). */
   const openProject = (id: string) => {
@@ -456,15 +417,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [mobileOpen, stop, isStreaming]);
 
-  const isDesktopApp = useIsDesktopApp();
-  const whatsNew = useWhatsNew();
-  useLinkedWorkspaces(chat.projects, chat.memories, isDesktopApp);
-  useLocalModels(
-    "chat",
-    chat.settings.model,
-    // The chosen local model was deleted: another one on this computer, never somebody's server.
-    () => chat.setSettings((s) => ({ ...s, model: afterDeleted(chat.models, s.model) })),
-  );
   useReadAhead(!inCode && !isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
   // "Open in canvas" from a code block or reply: the canvas takes the new content and
   // keeps what it had as a version (Undo brings it back).
@@ -631,8 +583,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
             setSearchOpen(true);
           }}
           onSchedules={
-            // The desktop app shows it signed out too, with a way to sign in: schedules run on the account's server.
-            schedulesOffered(chat.schedules.state) || (isDesktopApp && !me)
+            schedulesOffered(chat.schedules.state)
               ? () => {
                   setMobileOpen(false);
                   setSchedulesOpen(true);
@@ -654,7 +605,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
             setShareFor(id);
           }}
           onContinueInCode={
-            bridge || (user && account.info?.mode !== "off")
+            user && account.info?.mode !== "off"
               ? (id) => {
                   const c = chat.conversations.find((x) => x.id === id);
                   setMobileOpen(false);
@@ -682,7 +633,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
           }}
           codeSlot={codeHere ? setCodeSlot : undefined}
           served={served}
-          account={<AccountMenu info={account.info} error={account.error} onRetry={() => void account.refresh()} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
+          account={<AccountMenu info={account.info} onSignOut={() => void chat.accountSync.syncNow().finally(account.signOut)} />}
         />
       </div>
       {mobileOpen && (
@@ -700,10 +651,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
       <div className="app-main relative flex min-w-0 flex-1">
         {codeOpened && (
           <Activity mode={view === "code" ? "visible" : "hidden"}>
-            {bridge ? (
-              <ElsewhereFrame>{codeWorkspace}</ElsewhereFrame>
-            ) : remoteOn ? (
-              // In a browser: a paired computer's Code, when this browser has full access to one (docs/product/remote.md);
+            {remoteOn ? (
+              // A paired computer's Code, when this browser has full access to one (docs/product/remote.md);
               // signed in, the account's synced sessions until then (docs/product/sync.md#code-sessions).
               <RemoteCode
                 workspace={codeWorkspace}
@@ -724,8 +673,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
             inert={!isDesktop && mobileOpen}
           >
             <header
-              data-titlebar="main"
-              data-sidebar-closed={desktopOpen ? undefined : ""}
               className="relative flex h-16 shrink-0 items-center gap-1 px-3 max-sm:h-14 max-sm:px-2 sm:px-4"
             >
               <button type="button" onClick={() => setMobileOpen(true)} aria-label={t("openSidebar")} className={`${iconBtn} max-sm:h-10 max-sm:w-10 md:hidden`}>
@@ -788,7 +735,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 <HeartIcon size={16} />
                 <span className="hidden sm:inline">{t("donate")}</span>
               </button>
-              {bridge && <RunningModels onManage={() => openSettings("models", "local")} />}
               {isPrivate && !!chat.active?.messages.length && (
                 <button
                   type="button"
@@ -903,9 +849,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                       ? t("thisChatDoesNot")
                       : account.info?.user
                         ? t("freeAndPrivateYour")
-                        : isDesktopApp
-                          ? t("freeAndPrivateNo")
-                          : t("freeAndPrivateNo2")}
+                        : t("freeAndPrivateNo2")}
                   </p>
                 </div>
               </div>
@@ -987,10 +931,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 onOpenChat={(id) => chat.setActiveId(id)}
                 onAddMemory={(text) => chat.addMemory(text, "project", projectHome.id)}
                 onForgetMemory={chat.deleteMemory}
-                onOpenCode={bridge ? (projectId, sessionId) => {
-                  setCodeOpen({ key: uuid(), projectId, sessionId });
-                  goView("code");
-                } : undefined}
               />
             )}
             {isEmpty && !projectHome && (
@@ -1047,28 +987,11 @@ function ChatView({ initialView }: { initialView: AppView }) {
         chats={savedChats}
         vision={!!chat.models.find((m) => m.id === chat.settings.model)?.vision}
         streaming={chat.isStreaming}
-        paused={voice.status !== "off" || welcomeOpen || whatsNew.notes !== null}
+        paused={voice.status !== "off" || welcomeOpen}
       />
-      <WelcomeDialog
-        open={welcomeOpen}
-        onClose={closeWelcome}
-        onChoose={
-          bridge
-            ? (route: Route, ready?: boolean) => {
-                closeWelcome();
-                // A model on this computer that the dialog couldn't set up, and your own key, are set up in Settings → Models.
-                if (route === "key") openSettings("models", "providers");
-                else if (route === "local" && !ready) openSettings("models", "local");
-              }
-            : undefined
-        }
-      />
+      <WelcomeDialog open={welcomeOpen} onClose={closeWelcome} />
       <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
-      {isDesktopApp && <McpFormDialog />}
-      {handoff.state.status !== "idle" && <HandoffDialog state={handoff.state} dispatch={handoff.dispatch} onStart={handoff.start} onCancel={handoff.cancel} />}
       {terminalHandoff.state.status !== "idle" && <TerminalHandoffDialog state={terminalHandoff.state} dispatch={terminalHandoff.dispatch} onMake={terminalHandoff.make} onClose={terminalHandoff.close} />}
-      {isDesktopApp && <ScreenSetupDialog />}
-      {whatsNew.notes && !welcomeOpen && <WhatsNewDialog notes={whatsNew.notes} onClose={whatsNew.close} />}
       <ProjectDialog
         project={projectOpen}
         onPeople={sharedProjectsOn && me ? setShareProject : undefined}
@@ -1143,7 +1066,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
         open={schedulesOpen}
         onClose={() => setSchedulesOpen(false)}
         schedules={chat.schedules}
-        signedOut={isDesktopApp && !me}
         models={chat.models}
         modelOptions={chat.settings.modelOptions}
         defaultModel={chat.settings.model}

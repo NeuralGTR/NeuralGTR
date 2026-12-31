@@ -276,11 +276,8 @@ export function Sidebar(props: SidebarProps) {
 
   return (
     <aside className="flex h-full w-full flex-col border-r border-border bg-sidebar">
-      {/* The desktop app shows no logo: the top row holds the window's buttons and the sidebar button (globals.css). */}
-      <div data-titlebar="sidebar" className="flex h-16 items-center justify-between pr-3 pl-5">
-        <div data-logo="titlebar" className="flex items-center">
-          <LogoLockup height={26} />
-        </div>
+      <div className="flex h-16 items-center justify-between pr-3 pl-5">
+        <LogoLockup height={26} />
         <button type="button" onClick={props.onClose} aria-label={t("closeSidebar")} title={t("closeSidebar")} className={iconBtn}>
           <SidebarIcon />
         </button>

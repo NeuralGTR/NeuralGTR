@@ -1,4 +1,4 @@
-//! Settings, Models, On this computer, Local Anywhere (`web/src/components/chat/anywhere-settings.tsx`, `anywhere-guests.tsx`):
+//! Settings, Models, On this computer, Local Anywhere:
 //! the user's other devices, and people they invite, chat with this computer's models. The host keeps and enforces every
 //! setting here.
 
@@ -48,6 +48,15 @@ fn digits(text: &str) -> String {
 }
 
 impl Sharing {
+    /// Whether it is on, once the host said so.
+    pub fn on(&self) -> Option<bool> {
+        self.all.as_ref().map(|all| all.on)
+    }
+
+    pub fn turn(on: bool) -> Msg {
+        go(Reach::Set("on", json!(on)))
+    }
+
     pub fn act(&mut self, what: Reach, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         match what {
             Reach::Set(name, value) => {

@@ -1,4 +1,4 @@
-//! What's new after an update (`web/src/components/chat/whats-new-dialog.tsx`, docs/product/desktop.md#whats-new-after-an-update):
+//! What's new after an update (docs/product/desktop.md#whats-new-after-an-update):
 //! the notes of every release since the version that ran before, once. The host asks our website for them and keeps which
 //! version was seen (`desktop/src/whats-new.ts`).
 

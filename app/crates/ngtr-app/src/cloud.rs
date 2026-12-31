@@ -1,5 +1,5 @@
-//! A session on a cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer), as `cloud-session.tsx`: the
-//! choice in the message box, the notice before anything is copied (`cloud-choice-machine.ts`), and the line above the
+//! A session on a cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): the
+//! choice in the message box, the notice before anything is copied, and the line above the
 //! message box of a session that runs there. The host holds the link to it and decides whether it is offered.
 
 use std::collections::HashMap;

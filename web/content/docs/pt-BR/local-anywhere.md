@@ -5,7 +5,7 @@ section: models
 order: 1
 reviewed: 2026-12-10
 sources: docs/product/local-anywhere.md
-translated: 4978a9752fdc2070
+translated: adbecf365748d9cb
 ---
 
 Com o **Local Anywhere**, seu computador roda o modelo e você conversa pelo celular, por um tablet ou pelo navegador de outro computador. Ele precisa da versão 0.2.0 ou mais recente do [app para desktop](/desktop-app). Se você não vê a configuração, atualize o app.
@@ -13,7 +13,7 @@ Com o **Local Anywhere**, seu computador roda o modelo e você conversa pelo cel
 ## Conecte um celular
 
 1. No app para desktop, abra **Configurações → Modelos → Neste computador** e baixe um [modelo local](/local-models).
-2. Ative o **Local Anywhere** na mesma página.
+2. Na mesma página, o **Local Anywhere** vem ativado desde o início a partir da versão 0.8.0. Em uma versão mais antiga, ative-o. Ninguém entra antes de você conectar ou permitir um dispositivo.
 3. Pressione **Conectar um celular ou navegador** e escaneie o código com a câmera do celular.
 4. No celular, toque em **Começar a conversar**. Os modelos do seu computador estão no menu de modelos.
 

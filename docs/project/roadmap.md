@@ -254,6 +254,8 @@ without an account, and the app is free.
 - [x] The README demo remade (2026-12-13): only the app in use, with a moving pointer, typing and streamed replies: a chart
       from the local model, the model picker, a web search answer with sources, a Code session and Settings → Models
       ([web.md](../product/web.md#readme-images))
+- [x] The README demo drawn by today's desktop app (2026-12-31): a chart, the model menu, a Code session's changes and
+      Settings → Models ([web.md](../product/web.md#readme-images))
 - [x] Owner: decide on a contributor agreement before outside contributions (needed only to relicense later): [CLA.md](../../CLA.md), checked by `.github/workflows/cla.yml`
 - [x] **Terms of Service and Privacy Policy** (2026-12-01): `/terms` and `/privacy-policy`, linked from sign-up and the footer ([web.md](../product/web.md#terms-and-privacy-policy)); the owner still reviews the text and decides the governing law
 
@@ -1247,6 +1249,8 @@ desktop app. How the switch went: [desktop-switch.md](../product/desktop-switch.
       ([decision](decisions.md#2026-12-26-the-native-app-becomes-neuralgtr-without-a-beta))
 - [ ] **Parity:** what [the checklist](../product/desktop-parity.md) still names as missing or untried
 - [x] **Electron removed** (2026-12-31; [decision](decisions.md#2026-12-31-the-electron-app-is-removed))
+- [x] **The old desktop screens removed from the website's code** (2026-12-31): the browser app has its own screens and those
+      of a paired computer's Code; the desktop app's are in Rust only ([decision](decisions.md#2026-12-31-the-old-desktop-screens-leave-the-websites-code))
 - [x] Sooner, in the Electron app: leave the prerendered website and docs pages (about 290 MB) out of the desktop build
 
 ### Every screen outside Code

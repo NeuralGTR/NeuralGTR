@@ -3,8 +3,7 @@
  * (unused-texts.ts), so that nothing is left out unnoticed.
  *
  * What the host uses is read from the files esbuild puts in its bundles, what the window uses from its Rust source.
- * A text counts as used by a file that names its key: whole, after the part of the catalog the file reads
- * (`translator("chat")`), or put together from words the file has (`` `state.${status}` ``, `format!("{name}Hint")`).
+ * How a file is read for them: web/src/lib/i18n/text-use.ts.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -15,6 +14,8 @@ import { expect, it } from "vitest";
 
 import { nativeHost, nativeHostChild } from "../../scripts/native-host.mjs";
 import { workspaceBundle } from "../../scripts/workspace-bundle.mjs";
+import { textsUsed } from "@/lib/i18n/text-use";
+
 import { UNUSED } from "./unused-texts.js";
 
 const root = path.resolve(import.meta.dirname, "..", "..", "..");
@@ -46,37 +47,6 @@ async function bundled(options: BuildOptions): Promise<string[]> {
     .flatMap((o) => Object.entries(o.inputs))
     .filter(([file, { bytesInOutput }]) => bytesInOutput > 0 && /\.m?tsx?$/.test(file) && !file.includes("node_modules") && !file.includes("/messages/"))
     .map(([file]) => path.resolve(desktop, file));
-}
-
-const escaped = (s: string) => s.replace(/[.*+?^()|[\]\\{}$]/g, "\\$&");
-const HOLE = "([\\w.-]+)";
-
-/** Which texts a file uses. */
-function reader(source: string, rust: boolean): (key: string) => boolean {
-  const words = new Set<string>();
-  const patterns: RegExp[] = [];
-  const from = new Set([""]);
-  const strings = [...source.matchAll(/"((?:[^"\\\n]|\\.)*)"/g), ...(rust ? [] : source.matchAll(/`([^`\n]*)`/g))].map((m) => m[1]!);
-  for (const s of strings) {
-    const holes = rust ? /\{\w*\}/ : /\$\{[^}]*\}/;
-    if (/^[\w.-]+$/.test(s)) words.add(s);
-    else if (holes.test(s) && !/\s/.test(s.replaceAll(new RegExp(holes, "g"), ""))) {
-      const between = s.split(new RegExp(holes, "g"));
-      if (rust && between.length === 2 && between[1] === "" && parts.has(between[0]!.replace(/\.$/, ""))) from.add(between[0]!);
-      // A pattern with nothing but holes would be any word.
-      if (between.join("").replace(/\W/g, "").length > 1) patterns.push(new RegExp(`^${between.map(escaped).join(HOLE)}$`));
-    }
-  }
-  // The keys of an object, and an enum's variants, which name a text by their own name.
-  for (const m of source.matchAll(rust ? /\b([A-Z]\w+)\b/g : /\b(\w+)\s*:/g)) words.add(rust ? m[1]![0]!.toLowerCase() + m[1]!.slice(1) : m[1]!);
-  if (rust) for (const w of words) if (w.includes(".") && parts.has(w)) from.add(`${w}.`);
-  if (!rust) for (const m of source.matchAll(/(?:translator|useTranslations|Translator<?)\(?<?"(\w+(?:\.\w+)*)"/g)) from.add(`${m[1]}.`);
-  return (key) =>
-    [...from].some((f) => {
-      if (!key.startsWith(f)) return false;
-      const rest = key.slice(f.length);
-      return words.has(rest) || patterns.some((p) => p.exec(rest)?.slice(1).every((w) => words.has(w)) ?? false);
-    });
 }
 
 /** The window's Rust source, without the made-up sessions of its samples, whose words are channels. */
@@ -112,7 +82,7 @@ it("every text the native app doesn't show has a reason, and every reason still 
   expect(rust.length).toBeGreaterThan(50);
   let unused = texts;
   for (const f of [...rust, ...files]) {
-    const uses = reader(readFileSync(f, "utf8"), f.endsWith(".rs"));
+    const uses = textsUsed(readFileSync(f, "utf8"), f.endsWith(".rs"), parts);
     unused = unused.filter((key) => !uses(key));
   }
 

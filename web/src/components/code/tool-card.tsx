@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import dynamic from "next/dynamic";
 import { useState } from "react";
 
 import { diffLines, diffStats } from "@/lib/agent/diff";
@@ -12,18 +11,16 @@ import type { SharedChange } from "@/lib/agent/session-share";
 import { commandRule, describeCall } from "@/lib/agent/tools";
 import { visible } from "@/lib/agent/visible";
 import { lookupsState, lookupsSummary } from "@/lib/agent/transcript";
-import { callForApp, type Approval } from "@/lib/agent/sessions";
+import type { Approval } from "@/lib/agent/sessions";
 import { isComputerTool } from "@/lib/desktop/computer";
 import { openPreview } from "@/lib/visuals/preview";
 import { ChevronDownIcon, EditIcon, FileIcon, ImageIcon, SearchIcon, SparkleIcon, TerminalIcon } from "@/components/ui/icons";
 
 import { Markdown } from "@/components/chat/markdown";
-import type { McpAppPlace } from "@/components/chat/mcp-app";
+import { McpAppNote } from "@/components/chat/mcp-app-note";
 
 import { AskedCall, useQuestion } from "./asked-call";
 import { EditDiff, UnifiedDiff } from "./diff-view";
-
-const McpApp = dynamic(() => import("@/components/chat/mcp-app").then((m) => m.McpApp), { ssr: false });
 
 type ToolItem = Extract<AgentItem, { kind: "tool" }>;
 
@@ -86,7 +83,6 @@ export function ToolCard({
   onChoose,
   onSecret,
   changes,
-  app,
 }: {
   item: ToolItem;
   onAnswer?: (a: Approval) => void;
@@ -95,14 +91,13 @@ export function ToolCard({
   onChoose?: (answer: string) => void;
   /** A shared session's copy (docs/product/sharing.md#code-session-links): the files this call changed, in place of its edits. */
   changes?: SharedChange[];
-  /** Where an MCP server's app runs its calls (docs/product/code.md#mcp-apps): the session the card is in. */
-  app?: Pick<McpAppPlace, "project" | "say"> & { session: string };
 }) {
-  if (item.app && app)
+  // An MCP server's own page opens in the desktop app only (docs/product/code.md#mcp-apps).
+  if (item.app)
     return (
       <div className="space-y-2">
-        <ToolCardInner item={item} />
-        <McpApp name={item.name} args={item.args} app={item.app} place={{ project: app.project, say: app.say, call: (tool, args) => callForApp(app.session, item.id, tool, args) }} />
+        <ToolCardInner item={item} onAnswer={onAnswer} changes={changes} />
+        <McpAppNote server={item.app.server} />
       </div>
     );
   if (item.name === "ask_user" && item.status === "done") return <AskCard item={item} onChoose={onChoose} />;

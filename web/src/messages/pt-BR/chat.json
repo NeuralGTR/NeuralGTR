@@ -642,13 +642,15 @@
       "keyText": "OpenAI, Anthropic, Gemini, OpenRouter ou qualquer servidor compatível com a OpenAI. Os chats vão para esse provedor, sob os termos dele.",
       "hosted": "Modelos hospedados do NeuralGTR",
       "hostedText": "Comece agora com modelos abertos nos nossos servidores, gratuitos e sem conta. Os chats são enviados para lá para serem respondidos; não treinamos com eles nem registramos o texto deles.",
-      "recommended": "Recomendado"
+      "recommended": "Recomendado",
+      "localNoMemory": "Nenhum modelo recomendado funcionaria bem com a memória deste computador. Escolha outra opção ou clique para ver os modelos por conta própria.",
+      "localNoDisk": "Não há espaço livre suficiente em disco para um modelo recomendado. Libere espaço ou escolha outra opção."
     },
     "setup": {
       "step": "Etapa {step, number} de {steps, number}",
       "continue": "Continuar",
       "back": "Voltar",
-      "lookText": "Três etapas curtas e está pronto. Primeiro, que aparência você quer?",
+      "lookText": "Alguns passos curtos e pronto. Primeiro, como deve ser a aparência?",
       "colors": "Ou escolha um tema de cor",
       "accountTitle": "Você quer uma conta?",
       "accountText": "Você não precisa de uma. Uma conta gratuita protege seus chats e os mantém iguais em todos os seus dispositivos.",
@@ -669,7 +671,10 @@
       "continueWithout": "Continuar sem conta",
       "later": "Você pode entrar a qualquer momento, no fim da barra lateral, e mudar nas configurações o que é salvo.",
       "signedIn": "Você entrou na sua conta",
-      "signedInText": "{email}. Escolha o que pode ser salvo na sua conta. Você pode mudar isso depois nas configurações."
+      "signedInText": "{email}. Escolha o que pode ser salvo na sua conta. Você pode mudar isso depois nas configurações.",
+      "onTitle": "O que está ativado",
+      "onText": "Tudo isto já vem ativado. Desative o que não quiser, agora ou depois nas Configurações.",
+      "onHint": "{id, select, anywhere {Converse com os modelos deste computador pelo celular ou por outro navegador, com criptografia de ponta a ponta. Só entram os dispositivos que você conectar ou permitir.} api {Permite que editores e ferramentas de programação deste computador usem seus modelos locais, com uma chave. Nada sai deste computador.} memory {Guarda fatos duradouros que você contar, como seu nome e suas preferências. Você pode vê-los e apagá-los nas Configurações.} autoSearch {O modelo pesquisa na web por conta própria quando uma pergunta precisa de informações atuais.} computerAccess {O modelo pode executar comandos e trabalhar com arquivos aqui quando você pedir. O app pergunta antes de cada um.} other {Uma vez por dia, o app avisa que foi usado, com a versão dele e o seu sistema. Sem identificador, e nada sobre você ou suas conversas.}}"
     }
   },
   "callout": {

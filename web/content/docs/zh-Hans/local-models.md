@@ -5,7 +5,7 @@ section: models
 order: 0
 reviewed: 2026-12-22
 sources: docs/product/local-models.md, docs/product/local-models.md#a-local-api-for-other-apps, docs/product/providers.md
-translated: f03308ded0479555
+translated: 7356d32bb3882b42
 ---
 
 使用本地模型时，NeuralGTR 在你自己的电脑上回答：你的对话从不离开电脑，离线也能使用。[桌面应用](/desktop-app)会用 llama.cpp 为你下载并运行模型。
@@ -69,9 +69,9 @@ NeuralGTR 不托管也不修改这些模型。请在每个模型的页面上查�
 
 ## 在编辑器或其他工具中使用
 
-在 **设置 → 模型 → 在这台电脑上** 中开启 **供其他应用使用的本地 API**。之后，你的本地模型会在 `http://127.0.0.1:11800/v1` 上以 OpenAI 或 Anthropic 格式响应这台电脑上的其他程序，使用应用显示的密钥。复制适用于你的工具的代码块（`OPENAI_BASE_URL` 和 `OPENAI_API_KEY`，或 `ANTHROPIC_BASE_URL` 和 `ANTHROPIC_API_KEY`），并用 **你的模型** 中某个模型的 ID 作为模型名称。请求会加载它指定的模型。
+**供其他应用使用的本地 API** 位于 **设置 → 模型 → 在这台电脑上**。开启时，你的本地模型会在 `http://127.0.0.1:11800/v1` 上以 OpenAI 或 Anthropic 格式响应这台电脑上的其他程序，使用应用显示的密钥。复制适用于你的工具的代码块（`OPENAI_BASE_URL` 和 `OPENAI_API_KEY`，或 `ANTHROPIC_BASE_URL` 和 `ANTHROPIC_API_KEY`），并用 **你的模型** 中某个模型的 ID 作为模型名称。请求会加载它指定的模型。
 
-在你开启之前它是关闭的，只在这台电脑上监听，并拒绝网页的请求，除非你把它们列入名单。任何拿到密钥的人都可以在这台电脑上使用你的模型；**新密钥** 会替换它。
+从 0.8.0 版起，它一开始就是开启的；更早的版本需要你自己开启。它只在这台电脑上监听，并拒绝网页的请求，除非你把它们列入名单。任何拿到密钥的人都可以在这台电脑上使用你的模型；**新密钥** 会替换它。
 
 ## 当前限制
 

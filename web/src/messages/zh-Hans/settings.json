@@ -36,7 +36,6 @@
     "aShortSoundWhen": "当你正在看其他窗口或标签页，而某个会话需要你回答或完成了本轮时，播放一段短提示音。",
     "notificationWhenCodeNeeds": "Code 需要你时发送通知",
     "aSystemNotificationWhen": "当你在看别处，而某个会话需要你回答或完成了本轮时，发送系统通知。点击通知会回到应用。",
-    "aSystemNotificationWhen2": "当某个会话需要你回答或已完成时，发送系统通知。此页面需要 HTTPS 才能发送通知；声音仍然有效。",
     "permissionRules": "权限规则",
     "yourOwnAllowAnd": "你自己的允许和拒绝规则，适用于每个项目。它们排在项目的规则（检查器 → 权限规则）之后、你所在组织的规则之前；最后一条匹配某次调用的规则决定结果。允许会跳过询问，但提交、合并和电脑访问除外；拒绝会在任何模式下拒绝该调用。",
     "subagents": "子智能体",
@@ -926,7 +925,6 @@
   "browser": {
     "intro": "登录状态、历史记录和设置保存在这台电脑上，直到你清除为止。",
     "loading": "正在加载…",
-    "cantLoad": "无法加载浏览器设置：{error}",
     "working": "处理中…",
     "cancel": "取消",
     "remove": "移除",

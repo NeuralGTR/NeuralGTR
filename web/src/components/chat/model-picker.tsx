@@ -5,16 +5,12 @@ import { useEffect, useRef, useState } from "react";
 
 import { BoltIcon, CheckIcon, ChevronDownIcon, ImageIcon, KeyIcon, MonitorIcon, ShuffleIcon, VideoIcon } from "@/components/ui/icons";
 import type { ModelInfo } from "@/lib/chat/api-client";
-import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
-import { takeStartedModel } from "@/lib/models/local-models";
 import { isLocalModel, isMissing } from "@/lib/models/model-choice";
 import { isAnywhereModel } from "@/lib/models/anywhere";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
 import type { ModelPreset } from "@/lib/models/presets";
 import { bestFor, isFast, modelCard, modelTitle, rankedFor, rankedStrengths, type Strength } from "@/lib/models/model-strengths";
 import { isGtrFineTune, modelFacts, modelFamily, tagLines } from "@/lib/models/model-tags";
-
-import { LocalOffer } from "./local-model-offer";
 
 interface ModelPickerProps {
   models: ModelInfo[];
@@ -25,8 +21,8 @@ interface ModelPickerProps {
   options?: Record<string, ModelOptions>;
   /** A model id typed by hand for one of the user's providers (one it doesn't list). */
   onCustom?: (id: string) => void;
-  /** Opens Settings → Models: this computer's models ("local", desktop app), the user's computers ("computers", a browser) or their own providers. */
-  onConnect?: (where?: "local" | "computers" | "providers") => void;
+  /** Opens Settings → Models: the user's computers or their own providers. */
+  onConnect?: (where?: "computers" | "providers") => void;
   /**
    * "up" in the composer toolbar; "down" as the phone header's title (docs/product/web.md#phones);
    * "reply" is the icon button under a reply that asks another model for it (docs/product/web.md#try-with-another-model); its menu takes the side with more room.
@@ -55,7 +51,7 @@ const best = "inline-flex items-center rounded-full bg-foreground px-2 py-px tex
 
 /**
  * The model menu in the composer toolbar, opening upward, in sections, local first (docs/product/web.md#model-picker):
- * On this computer (models running in NeuralGTR Desktop), Local Anywhere (a browser: the models on the user's own computers), Your own models (the user's providers, and a button that
+ * On this computer (the models of the paired computer Code works on), Local Anywhere (the models on the user's own computers), Your own models (the user's providers, and a button that
  * opens Settings → Models, where the warning about third-party providers sits), Hosted open models (made by others,
  * run on NeuralGTR's servers), and GTR Family (GTR FT and GTR models, research ones last). A row shows the model's name and maker, one line on
  * what it is good at, "Best for chat / coding / vision" on the model on offer that ranks highest, and a quiet line of
@@ -83,20 +79,10 @@ export function ModelPicker({
   const [confirm, setConfirm] = useState<string | null>(null);
   const [focus, setFocus] = useState<Strength | null>(null);
   const forReply = placement === "reply";
-  // Under a reply the menu only lists models: getting or starting a local one changes the chat's model, so that stays in the main picker.
-  const inDesktop = useDesktopBridge() && !forReply;
   // Room above the message box when the menu opened (on the start screen the box sits mid-page).
   const [room, setRoom] = useState(544);
   const [below, setBelow] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-
-  // A local model the user just started (here, or in Settings) becomes the model once it runs. Only a picker that is on
-  // screen takes it, so the chat's and Code's pickers don't both switch.
-  useEffect(() => {
-    if (forReply || !ref.current?.checkVisibility()) return;
-    const started = takeStartedModel(models);
-    if (started && started !== value) onChange(started);
-  }, [models, value, onChange, forReply]);
 
   useEffect(() => {
     if (!open) return;
@@ -128,7 +114,7 @@ export function ModelPicker({
   // GTR FT models first (the everyday ones), then GTR from scratch, research models last.
   const family = [...gtr.filter((m) => !m.research && isGtrFineTune(m)), ...gtr.filter((m) => !m.research && !isGtrFineTune(m)), ...gtr.filter((m) => m.research)];
   const served = own.filter((m) => modelFamily(m) !== "gtr");
-  // Models on this computer (NeuralGTR Desktop) come first: local first, nothing leaves the computer.
+  // Models on the computer Code works on come first: local first, nothing leaves the computer.
   const local = shown.filter(isLocalModel);
   // Models on the user's other computers (Local Anywhere, docs/product/local-anywhere.md).
   const away = shown.filter(isAnywhereModel);
@@ -305,7 +291,7 @@ export function ModelPicker({
           }`}
           style={{ maxHeight: room }}
         >
-          {(models.length > FILTER_FROM || inDesktop || (onCustom && providers.length > 0)) && (
+          {(models.length > FILTER_FROM || (onCustom && providers.length > 0)) && (
             <div className="border-b border-border p-2">
               <input
                 autoFocus
@@ -397,7 +383,7 @@ export function ModelPicker({
                 </ul>
               </section>
             )}
-            {!focus && (local.length > 0 || inDesktop) && (
+            {!focus && local.length > 0 && (
               <section>
                 <h3 className={heading} title={tr("runningInNeuralgtrDesktop")}>
                   <span className={headingText}>{tr("onThisComputer")}</span>
@@ -406,7 +392,6 @@ export function ModelPicker({
                 <ul role="listbox" aria-label={tr("onThisComputer")}>
                   {local.map(row)}
                 </ul>
-                {inDesktop && <LocalOffer query={filter} />}
               </section>
             )}
             {!focus &&
@@ -460,12 +445,7 @@ export function ModelPicker({
           {/* Adding models is always one click away, wherever the list is scrolled to. */}
           {onConnect && (
             <div className="flex gap-1.5 border-t border-border p-2">
-              {inDesktop && (
-                <button type="button" onClick={() => (setOpen(false), onConnect("local"))} className={footerBtn} title={tr("addLocalHint")}>
-                  <MonitorIcon size={15} /> <span className="truncate">{tr("addLocal")}</span>
-                </button>
-              )}
-              {!inDesktop && forChat && (
+              {forChat && (
                 <button type="button" onClick={() => (setOpen(false), onConnect("computers"))} className={footerBtn} title={tr("yourComputerHint")}>
                   <MonitorIcon size={15} /> <span className="truncate">{tr("yourComputer")}</span>
                 </button>

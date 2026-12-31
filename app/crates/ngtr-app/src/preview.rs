@@ -1,4 +1,4 @@
-//! One of the project's files, shown in the Files tab (`file-preview.tsx`). The host reads it (`app:preview`); here it is
+//! One of the project's files, shown in the Files tab. The host reads it (`app:preview`); here it is
 //! only drawn, as an untrusted file: nothing in it runs, and nothing outside it is loaded.
 
 use std::collections::{HashMap, HashSet};
@@ -25,9 +25,9 @@ use crate::style::{self, Pic};
 use crate::view::round;
 use crate::words::Words;
 
-/// Longer files show without colours (`MAX_COLOURED` in text-preview.tsx).
+/// Longer files show without colours.
 const COLOURED: usize = 200_000;
-/// The most pages of a PDF that are shown (`MAX_PAGES` in pdf-preview.tsx).
+/// The most pages of a PDF that are shown.
 const PAGES: usize = 500;
 /// Pages before and after those in sight that are drawn too.
 const NEAR: usize = 2;

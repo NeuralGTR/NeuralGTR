@@ -1,4 +1,4 @@
-//! The first start: its setup, in three steps over the whole window (how the app looks, an account or none, where chats
+//! The first start: its setup, in four steps over the whole window (how the app looks, an account or none, what is switched on, where chats
 //! run; docs/product/desktop.md#first-run), and the tips, one small hint at a time beside the control it is about (`web/src/components/chat/feature-tips.tsx`). The host decides which tip is due and
 //! when; the window says which controls are there.
 
@@ -7,11 +7,13 @@ use everglass::{Icon, Rule};
 use ngtr_chat::{AccountStatus, COMMAND, ChatCommand, Download, Tip, Welcome};
 use serde_json::json;
 
+use crate::anywhere_settings::Sharing;
 use crate::chats::{Act, Asked, Chats};
 use crate::chats_account::SignIn;
 use crate::chats_settings::{Section, Setting};
 use crate::chats_view::{Look, act, say, tiny};
 use crate::desk::{Msg, Out, Tag};
+use crate::local_api_settings::ApiForm;
 use crate::models_settings::{Models, Part};
 use crate::projects::Do;
 use crate::share::Share;
@@ -36,9 +38,10 @@ pub enum Step {
     #[default]
     Look,
     Account,
+    Switches,
     Models,
 }
-const STEPS: [Step; 3] = [Step::Look, Step::Account, Step::Models];
+const STEPS: [Step; 4] = [Step::Look, Step::Account, Step::Switches, Step::Models];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum First {
@@ -148,7 +151,12 @@ impl Chats {
     pub(crate) fn first(&mut self, what: First, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         let tell = |asked, command: ChatCommand| out(Out::Call(Tag::Chat(asked), COMMAND, Some(json!(command))));
         match what {
-            First::Step(step) => self.step = step,
+            First::Step(step) => {
+                self.step = step;
+                if step == Step::Switches {
+                    self.setup.load_switches(out);
+                }
+            }
             First::Route(route) => {
                 let Some(welcome) = self.welcome().cloned() else {
                     return;
@@ -296,6 +304,11 @@ impl Look<'_> {
                 word("chat.welcomeDialog.setup.accountText"),
                 self.with_or_without(room.min(840.0)),
             ),
+            Step::Switches => (
+                word("chat.welcomeDialog.setup.onTitle"),
+                word("chat.welcomeDialog.setup.onText"),
+                self.switches(room.min(600.0), size),
+            ),
             Step::Models => (
                 word("chat.welcomeDialog.whereShouldYourChats"),
                 word("chat.welcomeDialog.neuralgtrWorksWithAny"),
@@ -387,7 +400,8 @@ impl Look<'_> {
         let on = match step {
             Step::Look => Some(on("chat.welcomeDialog.setup.continue", First::Step(Step::Account)).autofocus()),
             // Without an account, the cards have the two ways on.
-            Step::Account => signed.then(|| on("chat.welcomeDialog.setup.continue", First::Step(Step::Models)).autofocus()),
+            Step::Account => signed.then(|| on("chat.welcomeDialog.setup.continue", First::Step(Step::Switches)).autofocus()),
+            Step::Switches => Some(on("chat.welcomeDialog.setup.continue", First::Step(Step::Models)).autofocus()),
             // The model goes on coming.
             Step::Models => welcome
                 .working
@@ -506,6 +520,50 @@ impl Look<'_> {
         col().w(wide).align(Align::Stretch).gap(16.0).children(rows)
     }
 
+    /// What is on from the start, each with the switch that Settings has for it. One that can't be read isn't shown.
+    fn switches(&self, wide: f32, size: (f64, f64)) -> El<Msg> {
+        let (t, w, setup) = (self.t, self.w, &self.c.setup);
+        let set = |what| act(Act::Setting(what));
+        let of = |name: &'static str| {
+            let on = setup.on(self.s, name);
+            (on, set(Setting::Set(name, json!(!on))))
+        };
+        let reach = setup.joins.sharing.on();
+        let api = self.s.local_api.as_ref().filter(|a| a.keychain).map(|a| a.on);
+        let rows = [
+            ("anywhere", "anywhere.share.title", reach.map(|on| (on, Sharing::turn(!on)))),
+            ("api", "localModels.api.title", api.map(|on| (on, ApiForm::turn(!on)))),
+            ("memory", "settings.memory.rememberThingsAboutMe", Some(of("memory"))),
+            ("autoSearch", "settings.page.automaticWebSearch", Some(of("autoSearch"))),
+            ("computerAccess", "settings.page.computerAccess", Some(of("computerAccess"))),
+            (
+                "counting",
+                "settings.page.analytics",
+                setup.counted.map(|on| (on, set(Setting::Counted(!on)))),
+            ),
+        ];
+        let page = self.settings_like(size);
+        let rows = rows.into_iter().filter_map(|(id, name, switch)| {
+            let (on, press) = switch?;
+            let name = w.t(name);
+            let hint = w.say("chat.welcomeDialog.setup.onHint", &[("id", id.into())]);
+            let words = col()
+                .grow()
+                .min_w(0.0)
+                .align(Align::Stretch)
+                .gap(2.0)
+                .child(say(name.clone()).weight(500.0))
+                .child(text(hint).font_size(SMALL).line_height(20.0 / 13.0).color(t.muted));
+            Some(
+                row()
+                    .gap(20.0)
+                    .child(words)
+                    .child(page.switch(on, name, press).key(format!("starts-{id}"))),
+            )
+        });
+        self.card(wide, false).gap(18.0).children(rows)
+    }
+
     fn saved(&self, wide: f32) -> El<Msg> {
         self.card(wide, true).child(self.keeps(wide - 50.0))
     }
@@ -588,7 +646,7 @@ impl Look<'_> {
             )
             .child(spacer().min_h(24.0))
             .child(wide_button(
-                style::outline(t, word("continueWithout"), go(First::Step(Step::Models))).key("setup-without"),
+                style::outline(t, word("continueWithout"), go(First::Step(Step::Switches))).key("setup-without"),
             ));
         let both = if beside {
             row().align(Align::Stretch)
@@ -608,7 +666,11 @@ impl Look<'_> {
         let (t, w) = (self.t, self.w);
         let word = |key: &str| w.t(&format!("chat.welcomeDialog.{key}"));
         let page = self.settings_like(size);
+        // Nothing would run well here: that is said, and another way recommended.
+        let missing = welcome.missing.as_deref().filter(|_| welcome.pick.is_none());
         let local = match &welcome.pick {
+            None if missing == Some("disk") => word("routes.localNoDisk"),
+            None if missing.is_some() => word("routes.localNoMemory"),
             None => word("routes.localText"),
             Some(pick) => {
                 let (name, device) = ((&pick.name).into(), page.device().into());
@@ -636,7 +698,8 @@ impl Look<'_> {
         let routes = routes.into_iter().map(|(route, key, name, words, p)| {
             let first = route == Route::Local;
             let name = word(name);
-            let tag = first.then(|| {
+            let best = route == if missing.is_some() { Route::Hosted } else { Route::Local };
+            let tag = best.then(|| {
                 row().fixed().px(8.0).py(2.0).radius(10.0).fill(t.text).child(
                     text(word("routes.recommended"))
                         .font_size(11.0)
@@ -670,7 +733,7 @@ impl Look<'_> {
                 .align(Align::Stretch)
                 .p(20.0)
                 .radius(24.0)
-                .border(1.0, if first { t.text.with_alpha(0.4) } else { t.border })
+                .border(1.0, if best { t.text.with_alpha(0.4) } else { t.border })
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)

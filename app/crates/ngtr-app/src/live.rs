@@ -1,5 +1,5 @@
 //! The live view (docs/product/code.md#the-live-view): while a reply uses an app in the background, that app's window under
-//! the reply, as `app-live-view.tsx` and `live-view.ts` have it. The host sends small pictures of it; one is let go with the next.
+//! the reply. The host sends small pictures of it; one is let go with the next.
 
 use std::sync::OnceLock;
 

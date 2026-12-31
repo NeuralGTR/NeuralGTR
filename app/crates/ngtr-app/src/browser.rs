@@ -1,4 +1,4 @@
-//! The panel's **Browser** tab (`web/src/components/code/browser-panel.tsx`, docs/product/code.md#the-agent-browser): the
+//! The panel's **Browser** tab (docs/product/code.md#the-agent-browser): the
 //! built-in browser of a project, which the user and the agent share. What there is, is the host's `BrowserState`; this keeps what
 //! only the panel knows, such as what is being typed. Drawn in `browser_view.rs`; the pages are in `web_pages.rs`.
 

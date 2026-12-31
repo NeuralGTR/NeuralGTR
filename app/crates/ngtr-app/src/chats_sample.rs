@@ -364,6 +364,31 @@ pub fn engines() -> Value {
     }, "engine": null })
 }
 
+/// What the host gives for charts, questions and formulas (`desktop/src/app-host/visuals.test.ts` records it).
+pub fn visuals() -> Vec<Value> {
+    serde_json::from_str(include_str!("../../../fixtures/visuals.json")).expect("recorded visuals")
+}
+
+/// The chat of the README's pictures (`scripts/readme/demo.mjs`): a chart, made by a model on this computer.
+pub fn readme() -> Value {
+    let chart = visuals().pop().expect("recorded ones");
+    let chart = chart["ask"]["source"].as_str().unwrap_or_default();
+    let mut all = start();
+    all["settings"]["model"] = json!("qwen3.8-27b");
+    all["open"] = json!("c3");
+    all["chats"]["c3"]["title"] = json!("Spending by month");
+    all["messages"] = json!([
+        { "id": "m1", "role": "user", "content": "Chart my groceries and eating out for the first half of the year." },
+        { "id": "m2", "role": "assistant", "finish": "stop", "stats": { "tokens": 236, "ms": 3300, "model": "qwen3.8-27b" },
+          "content": format!("Here are both by month, from your export.\n\n```chart\n{chart}\n```\n\nEating out rose the most: May was almost **double February**.") },
+    ]);
+    all["rows"] = json!([
+        { "id": "m1", "at": [0], "joined": false, "goesOn": false },
+        { "id": "m2", "at": [1], "joined": false, "goesOn": false },
+    ]);
+    all
+}
+
 /// A chat is open, with thinking, tools, a search and a reply in it.
 pub fn talk() -> Value {
     let mut all = start();
