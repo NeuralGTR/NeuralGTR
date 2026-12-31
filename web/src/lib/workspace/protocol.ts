@@ -42,8 +42,6 @@ import type { Theme } from "@/lib/theme";
 import type { VoiceStatus } from "@/hooks/use-voice-mode";
 import type { Attachment, Canvas, ChatMessage, ChatSettings, CodeRun, KnowledgeBase, Memory, Project, SharedInfo } from "@/types/chat";
 
-export const CHAT_PROTOCOL = "chat-protocol/v1";
-
 /** A chat in the list: everything but what was said. */
 export interface ChatInfo {
   id: string;

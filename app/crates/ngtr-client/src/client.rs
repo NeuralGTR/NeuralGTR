@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, ready};
 
-use ngtr_protocol::{Approval, Attachment, HostCommand, HostView, Project, RewindRestore, RunContext, Session, SessionSettings};
+use ngtr_protocol::{Approval, Attachment, HostCommand, HostView, Project, RewindRestore, RunContext, SessionSettings};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::runtime::Handle;
@@ -104,16 +104,6 @@ impl Client {
 
 /// The commands an interface sends most, with the type of each one's answer (`HostResults` in protocol.ts).
 impl Client {
-    pub fn create_session(&self, session: Session) -> Reply<()> {
-        self.command(HostCommand::Create {
-            session: Arc::new(session),
-        })
-    }
-
-    pub fn delete_session(&self, id: &str) -> Reply<()> {
-        self.command(HostCommand::Delete { id: id.into() })
-    }
-
     pub fn set_session(&self, id: &str, set: SessionSettings) -> Reply<()> {
         self.command(HostCommand::Set { id: id.into(), set })
     }
@@ -151,14 +141,6 @@ impl Client {
             ask,
             approval,
             whole: None,
-        })
-    }
-
-    /// Answered when the turn that carries the plan out ends.
-    pub fn approve_plan(&self, id: &str, ctx: RunContext) -> Reply<()> {
-        self.command(HostCommand::ApprovePlan {
-            id: id.into(),
-            ctx: Box::new(ctx),
         })
     }
 

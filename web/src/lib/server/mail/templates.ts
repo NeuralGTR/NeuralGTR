@@ -14,8 +14,6 @@ export type MailMessage =
   | { kind: "email-changed"; email: string; next: string; at: number; accountLink: string }
   | { kind: "two-step-off"; email: string; at: number; accountLink: string };
 
-export type MailKind = MailMessage["kind"];
-
 export interface RenderedMail {
   subject: string;
   text: string;

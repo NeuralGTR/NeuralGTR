@@ -828,10 +828,6 @@
       "ended": "{count, plural, other {# 轮}}后结束：{reason} 再次发送 /goal 以继续。"
     }
   },
-  "savedOutput": {
-    "searched": "在已保存的输出中搜索了 {pattern}",
-    "read": "读取了已保存输出的更多内容"
-  },
   "compaction": {
     "tooLong": "此会话的指令和最新消息超出了模型一次能读取的长度。请选择上下文窗口更大的模型，或在“设置 → 模型”中提高本地模型的上下文长度。"
   },

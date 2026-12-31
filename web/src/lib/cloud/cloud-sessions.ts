@@ -3,7 +3,7 @@
  * the driver of lib/cloud/session-machine.ts for every session that has one. It makes each run's pairing offer, asks
  * the broker for the run, holds the link (its private key never leaves this object), and sends the session's tool calls
  * to the run's worker. The desktop app's main process runs it (desktop/src/code/cloud.ts), so neither the window nor the
- * agent host ever holds a key or listens on the relay as a computer. Isomorphic: no Electron, no DOM.
+ * agent host ever holds a key or listens on the relay as a computer. Isomorphic: no DOM.
  */
 
 import type { RelayLink, RelayOptions } from "@/lib/pairing/relay-client";

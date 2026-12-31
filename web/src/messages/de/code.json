@@ -828,10 +828,6 @@
       "ended": "Nach {count, plural, one {# Durchgang} other {# Durchgängen}} beendet: {reason} Sende /goal noch einmal, um weiterzumachen."
     }
   },
-  "savedOutput": {
-    "searched": "Gespeicherte Ausgabe nach {pattern} durchsucht",
-    "read": "Mehr von einer gespeicherten Ausgabe gelesen"
-  },
   "compaction": {
     "tooLong": "Die Anweisungen und letzten Nachrichten dieser Sitzung sind länger, als das Modell auf einmal lesen kann. Wähle ein Modell mit größerem Kontextfenster oder erhöhe die Kontextlänge deiner lokalen Modelle unter Einstellungen → Modelle."
   },

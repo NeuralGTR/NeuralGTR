@@ -828,10 +828,6 @@
       "ended": "Terminé après {count, plural, one {# tour} other {# tours}} : {reason} Renvoyez /goal pour continuer."
     }
   },
-  "savedOutput": {
-    "searched": "Recherche de {pattern} dans la sortie enregistrée",
-    "read": "Lecture de la suite d’une sortie enregistrée"
-  },
   "compaction": {
     "tooLong": "Les instructions et les derniers messages de cette session dépassent ce que le modèle peut lire en une fois. Choisissez un modèle avec une fenêtre de contexte plus grande, ou augmentez la longueur de contexte de vos modèles locaux dans Réglages → Modèles."
   },

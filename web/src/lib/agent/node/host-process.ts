@@ -106,7 +106,7 @@ export type FromHost =
   /** Sessions or automations that can't be read, and where they are. */
   | { t: "unread"; what: Unread["what"]; ids: string[]; where: string };
 
-/** Electron's `process.parentPort` in a utility process. */
+/** The host process's line to the one that started it (`process.parentPort`, desktop/src/app-host/child.ts). */
 export interface Port {
   on(event: "message", fn: (e: { data: unknown }) => void): void;
   postMessage(message: FromHost): void;

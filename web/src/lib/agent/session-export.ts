@@ -43,7 +43,7 @@ const SECRETS: RegExp[] = [
 
 export function redactSecrets(text: string): string {
   let out = text;
-  for (const re of SECRETS) out = out.replace(re, (m, keep?: unknown) => (typeof keep === "string" ? `${keep}[secret]` : "[secret]"));
+  for (const re of SECRETS) out = out.replace(re, (_, keep?: unknown) => (typeof keep === "string" ? `${keep}[secret]` : "[secret]"));
   return out;
 }
 

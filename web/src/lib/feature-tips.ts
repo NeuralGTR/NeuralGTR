@@ -4,7 +4,7 @@
  * never come back; "Skip tips" (or Settings -> General -> Show tips) turns them all off.
  *
  * This file is the pure part: which tip (if any) to show now. The hook (hooks/use-feature-tips.ts)
- * gathers the context from the page and the component (components/chat/feature-tip.tsx) draws it.
+ * gathers the context from the page and the component (components/chat/feature-tips.tsx) draws it.
  * Each tip points at the element marked `data-tip="<id>"`.
  */
 import { translator } from "@/lib/i18n/core";

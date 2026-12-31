@@ -84,4 +84,3 @@ export function withConnector(list: AccountConnector[], c: AccountConnector): Ac
 }
 
 export const placeOf = (c: Pick<AccountConnector, "signIn">): Exclude<ConnectorPlace, "device"> => (c.signIn ? "account-signin" : "account");
-export const isConnectorPlace = (v: unknown): v is ConnectorPlace => typeof v === "string" && (CONNECTOR_PLACES as readonly string[]).includes(v);

@@ -705,9 +705,6 @@ export const NESTED_TASK: ToolSpec = (() => {
   });
 })();
 
-/** Tools that run in the page rather than the desktop app (the loop handles them, or `exec` sends them to our server). */
-export const isPageTool = (name: string) => toolKind(name) === "page";
-
 /** Characters that chain, redirect or substitute: an allow rule never covers a command that has them. */
 const CHAINING = /[;&|`$<>(){}\n]/;
 

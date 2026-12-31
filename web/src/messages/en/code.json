@@ -828,10 +828,6 @@
       "ended": "Ended after {count, plural, one {# turn} other {# turns}}: {reason} Send /goal again to go on."
     }
   },
-  "savedOutput": {
-    "searched": "Searched the saved output for {pattern}",
-    "read": "Read more of a saved output"
-  },
   "compaction": {
     "tooLong": "This session's instructions and latest messages are longer than the model can read at once. Pick a model with a larger context window, or raise the context length of your local models in Settings → Models."
   },

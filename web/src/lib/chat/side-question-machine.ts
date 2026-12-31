@@ -57,4 +57,3 @@ export const sideOpen = (s: SideQuestion) => s.status !== "closed";
 export const sideBusy = (s: SideQuestion) => s.status === "asking";
 /** The question box shows while there is nothing asked yet (or after "Ask another"). */
 export const sideComposing = (s: SideQuestion) => s.status === "open";
-export const sideAttempt = (s: SideQuestion) => (s.status === "asking" ? s.attempt : null);

@@ -213,11 +213,3 @@ export async function exportSync(userId: string): Promise<Record<SyncKind, unkno
   for (const r of rows) out[r.kind].push(r.kind === "knowledge-text" ? { id: r.id, ...(toItem(key, userId, r).data as object) } : toItem(key, userId, r).data);
   return out;
 }
-
-/** Deletes all of the user's synced data (the account keeps working; the next sync starts over). */
-export async function clearSync(userId: string): Promise<void> {
-  await transaction(async () => {
-    await run("DELETE FROM sync_items WHERE user_id = ?", userId);
-    await run("UPDATE users SET sync_rev = sync_rev + 1 WHERE id = ?", userId);
-  });
-}

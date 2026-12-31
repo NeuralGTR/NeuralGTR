@@ -2,7 +2,7 @@
  * Corporate networks (docs/operations/corporate-networks.md): a proxy, extra certificate authorities (an antivirus or
  * an HTTPS-inspecting gateway that re-signs traffic) and a client certificate, for every Node process of NeuralGTR
  * that talks to the internet: the desktop app's main process, bundled server and agent host, and `ngtr`. The main
- * process (desktop/src/network-electron.ts, Chromium's part in desktop/src/network.ts) hands them to its processes as
+ * process (desktop/src/network.ts) hands them to its processes as
  * the `NEURALGTR_*` variables below.
  *
  * Settings come from `~/.neuralgtr/network.json` (one file for the desktop app and `ngtr`), with environment
@@ -34,8 +34,6 @@ export interface NetworkSettings {
   /** A client certificate for servers that ask for one (mutual TLS): a PKCS#12 file, or PEM certificate and key. */
   clientCert: { pfx?: string; cert?: string; key?: string; passphrase?: string } | null;
 }
-
-export const DEFAULT_NETWORK: NetworkSettings = { proxy: "system", noProxy: [], caFiles: [], systemCa: true, clientCert: null };
 
 /** The variables that carry the settings (over the file), and what the desktop app passes to its processes. */
 export const NETWORK_ENV = {

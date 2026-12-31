@@ -5,9 +5,9 @@ import { useSyncExternalStore } from "react";
 import type { McpAppRef } from "@/lib/tools/mcp-apps";
 
 /**
- * Calls from the page to NeuralGTR Desktop's main process (desktop/src/preload.cts): NeuralGTR Code's
- * projects and tools, and local models. Only inside the desktop app; `desktopBridge()` is null in a
- * browser. The main process checks every call itself (docs/product/desktop.md#security).
+ * Calls to NeuralGTR Desktop's main process: NeuralGTR Code's projects and tools, and local models. The app's host
+ * runs the shared code as a page without a window and gives it the bridge (lib/workspace/page/page.ts); in a browser
+ * `desktopBridge()` is null. The main process checks every call itself (docs/product/desktop.md#security).
  */
 
 type Result<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -111,10 +111,6 @@ export async function codeCall<T>(channel: string, arg?: unknown): Promise<T> {
   const r = (await b.call(channel, arg)) as Result<T>;
   if (!r.ok) throw new Error(r.error);
   return r.value;
-}
-
-export function onCodeEvent(channel: string, fn: (data: unknown) => void): () => void {
-  return codeBridge()?.on?.(channel, fn) ?? (() => {});
 }
 
 export interface CodeProject {

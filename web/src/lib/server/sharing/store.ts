@@ -219,7 +219,7 @@ async function membersOf(chatId: string, viewerIsOwner: boolean): Promise<Shared
   return rows.map((r) => ({ id: r.id, name: displayName(r.name, r.email), email: viewerIsOwner ? r.email : "", role: r.role, addedAt: r.added_at }));
 }
 
-async function detail(chat: ChatRow, user: UserRow, role: SharedRole): Promise<SharedChatDetail> {
+async function detail(chat: ChatRow, role: SharedRole): Promise<SharedChatDetail> {
   const owner = await getUser(chat.owner_id);
   return {
     id: chat.id,
@@ -269,13 +269,13 @@ export async function createShared(user: UserRow, input: { title?: unknown; mess
     }
     await upsert((await chatRow(id))!, user, messages);
     await audit("share.create", { actor: user.id, target: id, ip: client.ip });
-    return detail((await chatRow(id))!, user, "owner");
+    return detail((await chatRow(id))!, "owner");
   });
 }
 
 export async function getShared(chatId: string, user: UserRow): Promise<SharedChatDetail> {
   const { chat, role } = await access(chatId, user);
-  return detail(chat, user, role);
+  return detail(chat, role);
 }
 
 /** Your shared chats (yours and the ones you were added to), newest first. Removed ones are left out. */

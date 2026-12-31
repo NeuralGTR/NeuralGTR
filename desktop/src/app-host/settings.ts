@@ -6,7 +6,7 @@
 
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
-import { parseCodeSettings, type CodeSettings } from "@/lib/agent/code-settings";
+import { parseCodeSettings } from "@/lib/agent/code-settings";
 import type { HostConfig } from "@/lib/agent/node/host-process";
 import { tidyRules } from "@/lib/agent/project-rules";
 
@@ -23,14 +23,6 @@ const clean = (v: Fields): HostConfig => ({
       .filter(([, rules]) => rules.length),
   ),
 });
-
-export interface SettingsChange {
-  /** The settings that change; the others stay. */
-  settings?: Partial<CodeSettings>;
-  skillsOff?: string[];
-  /** The projects whose rules change, each with its whole list. */
-  rules?: Record<string, string[]>;
-}
 
 /** In the app's data folder. */
 export const CODE_SETTINGS = "code-settings.json";

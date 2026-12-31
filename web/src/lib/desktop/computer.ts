@@ -166,9 +166,6 @@ export function describeComputerCall(name: string, args: Record<string, unknown>
   }
 }
 
-/** Rounds of calls and answers per message in a chat (a Code session has its own step limit). */
-export const MAX_COMPUTER_ROUNDS = 12;
-
 /**
  * The computer tools a chat or Code session is offered. With screen control on, its screen_screenshot takes
  * take_screenshot's place: one way to see the screen, asked about only as Settings → Ask before using each app says

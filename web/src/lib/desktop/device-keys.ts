@@ -5,9 +5,8 @@ import { encodeSearchBackend, normalizeSearchBackend } from "@/lib/search/backen
 /**
  * Where This-device keys are kept (docs/product/providers.md#where-keys-are-kept): the provider connections
  * (lib/models/device-providers.ts) and the search backend (lib/search/device-search.ts). In a browser, its storage. In
- * NeuralGTR Desktop, the main process, encrypted with the system keychain (desktop/src/code/agent-host.ts), because
- * Electron writes Local Storage to disk as plain text; a desktop without a keychain keeps them as a browser does. In the
- * native app the host holds them either way (`held`), and one that the keychain doesn't take is written nowhere.
+ * NeuralGTR Desktop, the main process, encrypted with the system keychain (desktop/src/code/agent-host.ts). It holds them
+ * either way (`held`), and one that the keychain doesn't take is written nowhere.
  * Each is held in the header form the model routes take.
  */
 
@@ -119,9 +118,6 @@ export function deviceKey(name: DeviceKeyName): string | null | undefined {
   const s = current();
   return s.status === "local" ? undefined : s.status === "keychain" ? s.keys[name] : null;
 }
-
-/** Whether the keychain is still being read, so the keys aren't known yet. */
-export const deviceKeysLoading = (): boolean => typeof window !== "undefined" && current().status === "loading";
 
 /** Resolves, in the native app, once it is known whether the keychain took the keys; answers whether they last only until the app quits. */
 export async function deviceKeysUnsealed(): Promise<boolean> {

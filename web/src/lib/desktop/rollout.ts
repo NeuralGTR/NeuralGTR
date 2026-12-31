@@ -1,8 +1,7 @@
 /**
  * How long a new desktop release takes to reach every installed copy (docs/product/desktop.md#updates). The admin
  * console sets it (AdminSettings `updateRolloutDays`, `updateReleasedToAll`), the update feed sends it in `latest.json`
- * as `rolloutDays`, and each copy waits its turn in desktop/src/update-machine.ts. Shared by the website and the desktop
- * app.
+ * as `rolloutDays`, and each copy of the Electron app waits its turn.
  */
 
 /** What a copy waits when the feed doesn't say (a feed without accounts, or one from before this setting). */

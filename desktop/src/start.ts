@@ -14,7 +14,7 @@ import { lstatSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 
-export type { ChildProcess, ChildProcessWithoutNullStreams, ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
+export type { ChildProcess, ChildProcessWithoutNullStreams } from "node:child_process";
 
 /** For cmd.exe, and for what a program starts by name in its turn: Windows leaves out the current folder then. */
 export const NOT_FROM_HERE: Record<string, string> = process.platform === "win32" ? { NoDefaultCurrentDirectoryInExePath: "1" } : {};

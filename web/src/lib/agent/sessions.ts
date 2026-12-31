@@ -295,7 +295,6 @@ export const setSessionFlags = (id: string, set: { unread?: boolean; archived?: 
 
 // ---- running ----
 
-export const isRunning = (id: string) => !!view.running[id];
 export const stop = (id: string) => void link.handle({ type: "session.stop", id });
 /** Stops one subagent and what it started (docs/product/code.md#subagents-of-subagents); the turn goes on. */
 export const stopSubagent = (id: string, toolId: string) => link.handle({ type: "session.stop-subagent", id, toolId });
@@ -403,9 +402,6 @@ export const importSkill = (projectId: string | undefined, scope: SkillScope, ki
   desktopCall<{ name: string } | null>("code:skill-import", { project: projectId, scope, kind });
 /** Opens the native save dialog; the saved path, or null when cancelled. */
 export const exportSkill = (projectId: string | undefined, name: string) => desktopCall<string | null>("code:skill-export", { project: projectId, name });
-
-/** A custom slash command's prompt. */
-export const commandPrompt = (projectId: string, name: string) => codeCall<string>("code:command", { project: projectId, name });
 
 /**
  * A custom command run with what the user typed after it (docs/product/code.md#custom-commands): the desktop app

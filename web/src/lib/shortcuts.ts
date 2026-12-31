@@ -99,7 +99,7 @@ const RESERVED = {
     "mod+tab", "mod+shift+tab", "ctrl+tab", "ctrl+shift+tab", "mod+pageup", "mod+pagedown", "mod+shift+i", "mod+shift+j", "mod+shift+c", "mod+alt+i", "mod+alt+j", "mod+alt+c", "mod+shift+delete",
     "f1", "f3", "f5", "f6", "f7", "f11", "f12", ...Array.from({ length: 9 }, (_, i) => `mod+${i + 1}`),
   ],
-  /** The desktop app's menu (desktop/src/menu.ts). */
+  /** The desktop app's menu. */
   menu: ["mod+n", "mod+shift+n", "mod+shift+c", "mod+,", "mod+w", "mod+shift+w", "f11"],
 } as const;
 

@@ -828,10 +828,6 @@
       "ended": "Encerrada depois de {count, plural, one {# turno} other {# turnos}}: {reason} Envie /goal de novo para continuar."
     }
   },
-  "savedOutput": {
-    "searched": "Procurou {pattern} na saída salva",
-    "read": "Leu mais de uma saída salva"
-  },
   "compaction": {
     "tooLong": "As instruções e as últimas mensagens desta sessão são mais longas do que o modelo consegue ler de uma vez. Escolha um modelo com uma janela de contexto maior ou aumente o tamanho do contexto dos seus modelos locais em Configurações → Modelos."
   },

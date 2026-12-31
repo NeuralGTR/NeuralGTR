@@ -258,8 +258,8 @@ asking in the desktop's native dialog.
 
 ## How the workspace connects
 
-The Code components talk to the computer through one bridge (`codeCall` and `onCodeEvent` in
-`web/src/lib/desktop/desktop-bridge.ts`). In the desktop app the bridge is the window's IPC; in a paired browser
+The Code components talk to the computer through one bridge (`codeCall` in
+`web/src/lib/desktop/desktop-bridge.ts`). In the desktop app the bridge is its host's; in a paired browser
 it's the relay connection (`web/src/lib/pairing/remote-bridge.ts`):
 
 - `agent:command` and `agent:snapshot` go to the [SDK client](agent-host.md#sdk)'s commands and view, and the

@@ -7,7 +7,7 @@ import { transition, type DeviceKeysState } from "./device-keys";
 const conn = normalizeConnection({ kind: "anthropic", key: "sk-ant-0123456789" });
 const search = { kind: "tavily", key: "tvly-abc" };
 
-/** The window's Local Storage, which Electron writes to disk as plain text. */
+/** The page's Local Storage. */
 function storage(init: Record<string, string> = {}) {
   const m = new Map(Object.entries(init));
   return {

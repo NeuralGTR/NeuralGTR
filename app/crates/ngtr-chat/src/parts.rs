@@ -4,7 +4,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Attachment, Extra, SharedInfo, is_false};
+use crate::{Attachment, Extra, is_false};
 
 /// The settings, as saved. The ones the app draws have a field; the rest are in `extra` under their own names, and a
 /// change is sent as only what changes ([`ChatCommand::Settings`](crate::ChatCommand::Settings)).
@@ -550,12 +550,6 @@ pub struct Switched {
     pub tokens: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<f64>,
-}
-
-impl SharedInfo {
-    pub fn is_owner(&self) -> bool {
-        self.role == "owner"
-    }
 }
 
 /// A reply of the open chat that hasn't started.
