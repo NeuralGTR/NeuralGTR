@@ -83,7 +83,6 @@ export const CALLS: ReadonlySet<string> = new Set([
   "code:mcp-app",
   "chat:mcp-app-call",
   "code:terminal-open",
-  "code:terminal-state",
   "code:terminal-input",
   "code:terminal-keys",
   "code:terminal-resize",
@@ -108,7 +107,6 @@ export const CALLS: ReadonlySet<string> = new Set([
   "account:sign-in",
   "account:reopen",
   "account:cancel",
-  "account:sign-out",
   "account:set-feature",
   "plan:status",
   "plan:sign-in",
@@ -181,7 +179,6 @@ export const CALLS: ReadonlySet<string> = new Set([
   "elsewhere:open-folder",
   "elsewhere:close-folder",
   "elsewhere:send",
-  "elsewhere:retry",
   "elsewhere:close",
   "elsewhere:command",
 ]);

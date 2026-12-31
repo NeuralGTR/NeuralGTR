@@ -754,22 +754,11 @@ impl Page<'_> {
             .child(name)
     }
 
-    fn appearance(&self) -> Vec<El<Msg>> {
-        let t = self.t;
-        let look = &self.s.look;
-        let pick = |theme: Option<&str>, look: Option<String>| {
-            set(Setting::Look(ChatCommand::Look {
-                theme: theme.map(str::to_owned),
-                look: Some(look),
-                language: None,
-            }))
-        };
-        // The pictures are 16 to 10, in what the panel leaves them.
-        let wide = self.size.0 as f32;
-        let panel = if self.narrow { wide } else { (wide - 64.0).min(1024.0) - 225.0 };
-        let room = panel.min(COLUMN) - if self.narrow { 66.0 } else { 106.0 };
-        let high = |across: f32| (room.min(512.0) - 12.0 * (across - 1.0)) / across * 0.625;
-
+    /// System, light and dark, side by side in a room this wide.
+    pub(crate) fn plain_themes(&self, room: f32) -> El<Msg> {
+        let (t, look) = (self.t, &self.s.look);
+        // The pictures are 16 to 10.
+        let high = (room - 24.0) / 3.0 * 0.625;
         let both =
             stack()
                 .w_full()
@@ -793,16 +782,42 @@ impl Page<'_> {
                         .weight(weight)
                         .color(if on { t.text } else { t.text.with_alpha(0.8) }),
                 );
-            self.theme(id, on, picture.h(high(3.0)), name, self.word(key), pick(Some(id), None))
+            self.theme(id, on, picture.h(high), name, self.word(key), self.look(Some(id), None))
         });
-        let name = self.word("settings.page.theme");
-        let first = row()
+        row()
             .align(Align::Start)
-            .max_w(512.0)
+            .max_w(room)
             .gap(12.0)
             .role(Role::RadioGroup)
-            .label(name.clone())
-            .children(plain);
+            .label(self.word("settings.page.theme"))
+            .children(plain)
+    }
+
+    /// Wears a built-in look, or a theme of its own by its name.
+    pub(crate) fn look(&self, theme: Option<&str>, look: Option<String>) -> Msg {
+        set(Setting::Look(ChatCommand::Look {
+            theme: theme.map(str::to_owned),
+            look: Some(look),
+            language: None,
+        }))
+    }
+
+    /// What a theme of ours is called.
+    pub(crate) fn palette(&self, id: &str) -> String {
+        self.w.say("settings.page.palettes", &[("id", camel(id).as_str().into())])
+    }
+
+    fn appearance(&self) -> Vec<El<Msg>> {
+        let t = self.t;
+        let look = &self.s.look;
+        // The pictures are 16 to 10, in what the panel leaves them.
+        let wide = self.size.0 as f32;
+        let panel = if self.narrow { wide } else { (wide - 64.0).min(1024.0) - 225.0 };
+        let room = panel.min(COLUMN) - if self.narrow { 66.0 } else { 106.0 };
+        let high = |across: f32| (room.min(512.0) - 12.0 * (across - 1.0)) / across * 0.625;
+
+        let name = self.word("settings.page.theme");
+        let first = self.plain_themes(room.min(512.0));
 
         let across = if self.narrow { 2 } else { 4 };
         let own = ["light", "dark"].map(|base| {
@@ -819,11 +834,11 @@ impl Page<'_> {
                         bubble: of("accent-soft"),
                         accent: of("accent"),
                     });
-                    let said = self.w.say("settings.page.palettes", &[("id", camel(&p.id).as_str().into())]);
+                    let said = self.palette(&p.id);
                     let ink = if on { t.text } else { t.text.with_alpha(0.8) };
                     let name = say(said.clone()).px(2.0).weight(if on { 500.0 } else { 400.0 }).color(ink);
                     let (id, picture) = (p.id.clone(), picture.h(high(across as f32)));
-                    self.theme(&p.id, on, picture, name, said, pick(None, Some(id.clone())))
+                    self.theme(&p.id, on, picture, name, said, self.look(None, Some(id.clone())))
                         .on_hover(move |over| set(Setting::Try(over.then(|| id.clone()))))
                 });
                 let rest = (some.len()..across).map(|_| row().share(1.0));

@@ -39,7 +39,6 @@ export interface TerminalEvent {
 }
 
 export const openTerminal = (project: string) => desktopCall<TerminalSnapshot>("code:terminal-open", { project });
-export const terminalState = (project: string) => desktopCall<TerminalSnapshot | null>("code:terminal-state", { project });
 export const sendTerminalLine = (project: string, line: string) => desktopCall<boolean>("code:terminal-input", { project, line });
 /** Keys as a terminal sends them (`terminalKeyBytes`), for a full-screen program. */
 export const sendTerminalKeys = (project: string, data: string) => desktopCall<boolean>("code:terminal-keys", { project, data });

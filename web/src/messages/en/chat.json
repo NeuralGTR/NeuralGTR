@@ -643,6 +643,33 @@
       "hosted": "NeuralGTR''s hosted models",
       "hostedText": "Start right away with open models on our servers, free and with no account. Chats are sent there to be answered; we don''t train on them or log their text.",
       "recommended": "Recommended"
+    },
+    "setup": {
+      "step": "Step {step, number} of {steps, number}",
+      "continue": "Continue",
+      "back": "Back",
+      "lookText": "Three short steps and you're ready. First, how should it look?",
+      "colors": "Or pick a color theme",
+      "accountTitle": "Do you want an account?",
+      "accountText": "You don't need one. A free account keeps your chats safe and the same on all your devices.",
+      "with": "With a free account",
+      "withText": "Choose what may be saved to it.",
+      "saves": "{id, select, sync {Chats, projects, memories and settings} providers {Provider keys} schedules {Scheduled chats} other {Shared chats}}",
+      "savesHint": "{id, select, sync {The same on every device and encrypted, with a short copy of your Code sessions.} providers {Use the keys you save in your account on every device. Keys saved on this computer stay here.} schedules {Run at the times you set, also while this computer is off.} other {Links to your chats, and chats with other people.}}",
+      "signIn": "Sign in or sign up",
+      "without": "Without an account",
+      "withoutText": "Nothing to sign up for. Start right away.",
+      "keepsWorking": "Chats, Code and local models work the same",
+      "keepsHere": "Your chats are saved on this computer only",
+      "missed": "What you'll miss",
+      "missDevices": "Your chats on your other devices",
+      "missCopy": "A copy of them if this computer is lost or reset",
+      "missSchedules": "Scheduled chats",
+      "missSharing": "Sharing chats and chatting with others",
+      "continueWithout": "Continue without an account",
+      "later": "You can sign in at any time, at the bottom of the sidebar, and change what is saved in Settings.",
+      "signedIn": "You're signed in",
+      "signedInText": "{email}. Choose what may be saved to your account. You can change it later in Settings."
     }
   },
   "callout": {

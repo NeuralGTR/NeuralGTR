@@ -47,7 +47,7 @@ import { addCatalog, readCatalogs, refreshCatalog, refreshDue, removeCatalog } f
 import { readZip } from "./zip.js";
 import { projectFiles } from "./project-files.js";
 import { projectMap } from "./project-map.js";
-import { approvalDetail, listReferences, referencesForPrompt, setReferenceApproval } from "./references.js";
+import { approvalDetail, keepClonesIn, listReferences, referencesForPrompt, setReferenceApproval } from "./references.js";
 import { approveFile, forget, forgetProject, isChanged, isTrusted, trust } from "./trust.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
 import { browserSettings, browserTool, browserView, closeBrowser, scriptPage, setBrowserEmitter } from "./browser.js";
@@ -66,7 +66,7 @@ import { approvalHash, commandProblem, enoughFor, fitsDialog, readScript, script
 import { automationWatcher } from "./automation-watch.js";
 import { Secrets } from "./secrets.js";
 import { computerId, computerName } from "./this-computer.js";
-import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
+import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, type TerminalState } from "./terminal.js";
 import { backgroundEnded, backgroundRunning, gitCommit, locate, networkOffReady, projectChecks, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, sandboxKnown, sandboxed, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 import { appLocale } from "../app-locale.js";
@@ -394,6 +394,7 @@ const pluginsOn = async (p: StoredProject | null): Promise<Plugin[]> => (await l
 
 export function installCodeHost(): void {
   const snaps = new Snapshots(path.join(app.getPath("userData"), "snapshots"));
+  keepClonesIn(path.join(app.getPath("userData"), "references"));
   const handle = (channel: string, fn: Handler) => {
     handlers.set(channel, fn);
     ipcMain.handle(channel, (e, arg: unknown) => {
@@ -505,8 +506,7 @@ export function installCodeHost(): void {
     });
   };
   handle("code:pick-folder", async (e) => stage(e, await pickFolders(e, "Add folders", "Add")));
-  // Not in the preload's CALLS: only its drop handler sends this, with the paths Electron gives for files the user
-  // dropped (webUtils.getPathForFile), so a page can't name a path of its own.
+  // Not in CALLS: only the app sends this, with the paths of files the user dropped (app-host/calls.ts).
   handle("code:stage-dropped", async (e, a) => {
     const paths = Array.isArray(a.paths) ? a.paths.filter((x): x is string => typeof x === "string" && path.isAbsolute(x)).slice(0, 64) : [];
     return stage(e, paths.map((x) => path.resolve(x)));
@@ -1325,7 +1325,6 @@ export function installCodeHost(): void {
   };
   setTerminalEmitter(emitTerminal);
   handle("code:terminal-open", async (_e, a) => openTerminal(project(a.project)));
-  handle("code:terminal-state", async (_e, a) => terminalState(project(a.project).id));
   handle("code:terminal-input", async (_e, a) => {
     await terminalInput(project(a.project).id, String(a.line ?? ""));
     return true;

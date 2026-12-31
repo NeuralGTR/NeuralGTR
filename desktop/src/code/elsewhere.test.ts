@@ -136,7 +136,6 @@ describe.runIf(posix)("the connection", () => {
     l.send({ t: "call", id: 1, channel: "die" });
     await until("lost");
     expect(() => l.send({ t: "call", id: 2, channel: "code:info" })).toThrow("Not connected");
-    l.retry();
     await until("live");
     expect(l.state()).toMatchObject({ link: 2 });
   });

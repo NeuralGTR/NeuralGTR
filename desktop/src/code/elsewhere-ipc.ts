@@ -26,7 +26,7 @@ import { ToolError } from "./rules.js";
 const say = translator("desktop.elsewhere", appLocale);
 const MAX_RECENT = 10;
 
-// The main process is one bundle, dist/main.js, so this is dist/ (agent-host.ts).
+// The app's host is one bundle, dist/app-host.js, so this is dist/ (agent-host.ts).
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** ngtr's file (scripts/build-cli.mjs), the one that is sent. */
 const ngtrFile = () => (app.isPackaged ? path.join(process.resourcesPath, "cli", "ngtr.cjs") : path.join(here, "..", "build", "cli", "ngtr.cjs"));
@@ -147,10 +147,6 @@ export function installElsewhere(): void {
     "elsewhere:close-folder": (w, a) => mine(w).link.ask(ELSEWHERE_CLOSE, { project: String(a.project ?? "") }),
     "elsewhere:send": (w, a) => {
       mine(w).link.send(a.message);
-      return true;
-    },
-    "elsewhere:retry": (w) => {
-      mine(w).link.retry();
       return true;
     },
     "elsewhere:close": (w) => {

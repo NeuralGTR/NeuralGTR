@@ -732,8 +732,9 @@ host at the place picked in the window, so keys the user wants in it never come 
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one. Those of
 turned-on plugins are under them (`plugin-looks.ts`): their colours come as hex, and one in use follows its plugin and goes with it.
 
-**The first start** (`first.rs`) asks where chats run ([desktop.md](desktop.md#first-run)), with the same one click for a model on this
-computer; `welcome` in `ChatState` says how far that is. An answer that closes it takes it off the window at once, and it is back only when the
+**The first start** (`first.rs`) is a setup over the whole window: how the app looks, an account or none, and where chats run
+([desktop.md](desktop.md#first-run)), with one click for a model on this computer. Which step it is, only the window knows; `welcome` in
+`ChatState` says how far the model is. An answer that closes it takes it off the window at once, and it is back only when the
 host couldn't keep that. Then come the [tips](web.md#tips): the window tells the host which of their controls
 are on screen once nothing has changed for a moment, and the host picks the one that is due. **Show tips** is in General. **Detect** there and
 **Share location** over a message that needs the user's place (`locating.rs`) ask the system, only once they are pressed; the host looks up the
@@ -898,7 +899,7 @@ tab offers to open it in the user's own browser. Where [the engine has to be set
 The agent's browser tools are offered for these pages and, where they open, for websites, on each site that the user allowed. Where websites are off, the model is told nothing about them (`browserToolIn`, `agentBrowserHow` in `web/src/lib/browser/agent-browser.ts`). The host then refuses it
 any other address, whatever it asks for. **Settings → Code → Agent browser** turns them off, and says there that websites open in the user's own browser.
 
-**Websites,** for the user and the agent, open on macOS, Windows and Linux (2026-12-29, in no release yet; [what Windows doesn't have](../operations/security.md#switching-websites-on)). `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors, in the [engine](#the-browser-engine) only
+**Websites,** for the user and the agent, open on macOS, Windows and Linux (since 0.7.0; [what Windows doesn't have](../operations/security.md#switching-websites-on)). `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors, in the [engine](#the-browser-engine) only
 ([what a line there does, and what is still open](../operations/security.md#switching-websites-on)). `NEURALGTR_NATIVE_WEBSITES=on` turns them on elsewhere for trying them, in an app from source only: a package drops it. When what websites keep can't
 be stored, the app says so once.
 
@@ -1139,7 +1140,7 @@ as the Finder starts it: the first version, 0.7.0, held more than that open, so 
 
 `native-system.yml` (for one system) and `release.yml` (for all) call `engine-parts.yml`, which builds the engine once for each system and processor, on the machines that make the packages, and for Macs with Intel on one of those. The jobs have no secrets.
 
-- **Chromium's archive** is checked against its SHA-256 in `chromium.json` before anything of it is unpacked.
+- **Chromium's archive** is checked against its SHA-256 in `chromium.json` before anything of it is unpacked. So is the older one that the `cef` crate builds with while it isn't made for the pinned Chromium (`crate`): its headers, and on macOS and Windows a small part of CEF that is linked into the engine. The crate can't fetch one by itself.
 - **Only this run's engine is taken.** `engine-part.mjs` packs it, unsigned, and its SHA-256 goes on as the job's result, not beside the file. The package's script refuses another file, and one without a hash.
 - **It is signed where the package is made,** with the app's own certificate.
 - **A release needs the engine's own tests too,** passed on the same commit ([In a release](#in-a-release)).
@@ -1315,7 +1316,9 @@ window passed everywhere, and the hostile page reached nothing on the computer o
 
 On `5ad1ab83` (2026-12-28) Windows on ARM passed. On Linux a background of an extension wasn't ended ([Extensions](engine-extensions.md#the-lock-on-linux)), and on ARM a page that wrote lines went on ([Security](../operations/security.md)). One more there was the test's: the empty page that each new one begins with is one step back in its history
 only when it was there before the next was asked for, so the test counted 1 or 2. Nothing that a site stores was lost or came twice. On Windows on x64 three engines in a row, which had lived for less than a second, didn't end within their five seconds and were ended by their own guard, with 1. All they had to tell the app was told before that. Why isn't known: the engine
-now says what it still waited for.
+now says what it still waited for. That guard came too late itself: it took more than the 6 seconds that the app waits, and once the app was gone without ending the engine, a stuck one stayed for good.
+Since 2026-12-31 it ends such an engine after about 5.5 seconds, also then, tried on Linux and Windows on x64 and on a Mac with Apple silicon with an engine that was made to hang. On Windows it can take longer: of 400 ordinary ends on GitHub's machine 397 took about 2.8 seconds, one 6.7 by itself,
+and two 8.8 and 12.6 by the guard. All ended ([#111](https://github.com/NeuralGTR/NeuralGTR/issues/111)).
 
 In the third run (2026-12-27) 36 or 37 of 41 passed on each machine, the hostile page reached nothing on all four, and nobody was asked for a dictionary any more:
 
@@ -1428,8 +1431,9 @@ People see **NeuralGTR**. What the system and the packages go by has a name of i
   one move `~/.var/app/com.neuralgtr.native/config/NeuralGTR Native` to `~/.var/app/com.neuralgtr.NeuralGTR/config/`. On Linux an app that was pinned has to be pinned again.
 - **Going back to 0.7.0** starts it as new. The data is in `NeuralGTR Desktop`, and with the folder's old name it is there again.
 
-`try.mjs earlier` updates an installed 0.7.0 with a session, a provider's key and the start at login in it, breaks the update and the first start off, and tries both folders (`native-builds.yml` with `earlier` on). **Status (2026-12-31):** its first run isn't
-through yet.
+`try.mjs earlier` updates an installed 0.7.0 with a session, a provider's key and the start at login in it, breaks the update and the first start off, and tries both folders (`native-builds.yml` with `earlier` on). **Status (2026-12-31): passed**
+on Windows x64, on a Mac with Apple silicon, and on Linux x64 with the AppImage and the `.deb`, for 0.7.1. Not tried: an installed 0.7.0 from the `.rpm`, on ARM on Windows and Linux or on a Mac with Intel, a signed-in account, and the keychain on a Mac with
+Apple's own certificate.
 
 `app/packaging/` has one script per system. Each builds what it needs and puts the packages in `app/packaging/build/packages/`:
 
@@ -1898,7 +1902,7 @@ only make copies wait longer, never shorter, and whoever could send it could hol
 **The app's own update doesn't look at Windows' signature,** so it goes from an unsigned version to another and to a signed one. What it demands on every system is the update key's signature on the answer and the file's SHA-256 in it.
 `native-builds.yml` tries that with a forged answer and a changed file: on ARM between two unsigned versions, on x64 to one that a certificate made in the run has signed.
 
-**Status (2026-12-31):** 0.7.0 was made this way, in the workflow that also built the Electron app; without that app's part it hasn't run yet. On Windows x64 an unsigned app updated itself there to a version signed with a certificate made for the run, and on ARM to another unsigned one. `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: a certificate for Windows, and the Azure tool on Windows on ARM.
+**Status (2026-12-31):** 0.7.0 was made this way, in the workflow that also built the Electron app, and 0.7.1 in today's, without that app's part. On Windows x64 an unsigned app updated itself there to a version signed with a certificate made for the run, and on ARM to another unsigned one. `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: a certificate for Windows, and the Azure tool on Windows on ARM.
 
 ### Flatpak, Snap and Arch
 
@@ -1932,8 +1936,8 @@ sends nothing anywhere: no tag, no draft, no upload. It builds two Linux version
 
 - has `draft.mjs` refuse without certificates, and gather, sign and list the 18 packages;
 - makes what npm, Homebrew and winget get: `npm publish --dry-run`, `brew style` and `brew audit`, `winget validate`, and it installs the app by winget's entry and by the cask;
-- puts the release on a stand-in for GitHub on the same machine (`rehearse.mjs`), whose certificate only that machine believes. The website's own code reads it there: a draft and a pre-release give no update, a published one does, and the
-  Electron app's feed goes on with its last version;
+- puts the release on a stand-in for GitHub on the same machine (`rehearse.mjs`), whose certificate only that machine believes. The website's own code reads it there: a draft and a pre-release give no update, a published one does, also
+  at the address that 0.7.0 asks, and the Electron app's feed goes on with its last version;
 - lets the earlier AppImage update itself through `https://neuralgtr.com`, and apt and dnf update the `.deb` and the `.rpm` from the repository that the packages themselves added.
 
 ```bash
@@ -1941,7 +1945,7 @@ gh workflow run native-rehearsal.yml -f run=<the number of the run>
 gh workflow run native-rehearsal.yml -f run=<the number of the run> -f entries=<the number of a rehearsal>   # Homebrew's and winget's part alone, with what that one made for them
 ```
 
-**Status (2026-12-29): passed,** over two runs. The 18 packages were made, signed and gathered, the `.rpm` signatures are right, the website answered for a draft, a pre-release and a published release as it should, and the AppImage, apt and dnf updated the app. `brew style`, `brew audit` and `winget validate` passed, and the app installed and opened by the cask and by winget's entry. From an entry on the computer itself, winget marks the installer as a file from the internet, and Windows asks about it, so the rehearsal turns that question off. By winget's own code, what comes from its own list is marked as trusted, and users aren't asked. A step that fails doesn't keep the later ones from being tried. It can't show real certificates, notarization, the token for winget, or a release on GitHub itself. How a release reaches copies over days is tested in `ngtr-update`.
+**Status (2026-12-31): passed** for 0.7.1, in one run and under today's names. The 18 packages were made, signed and gathered, the `.rpm` signatures are right, the website answered for a draft, a pre-release and a published release as it should, and the AppImage, apt and dnf updated the app. `brew style`, `brew audit` and `winget validate` passed, and the app installed and opened by the cask and by winget's entry. From an entry on the computer itself, winget marks the installer as a file from the internet, and Windows asks about it, so the rehearsal turns that question off. By winget's own code, what comes from its own list is marked as trusted, and users aren't asked. A step that fails doesn't keep the later ones from being tried. It can't show real certificates, notarization, the token for winget, or a release on GitHub itself. How a release reaches copies over days is tested in `ngtr-update`.
 
 **With real signatures it also has to show that macOS asks nothing,** on a Mac that never had the app: save a provider's key in the older version, let it update itself, and use that key in the newer one. No question
 about the keychain may come up, neither at the first start nor after the update ([why](#the-keychain)). Nothing else shows this: [the packages' trial can't](#the-keychain-in-the-trial).

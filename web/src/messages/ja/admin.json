@@ -150,7 +150,13 @@
     "activeDay": "24 時間以内にアクティブ",
     "activeWeek": "7 日以内にアクティブ",
     "activeMonth": "30 日以内にアクティブ",
-    "seeInstalls": "アプリのインストールを見る"
+    "seeInstalls": "アプリのインストールを見る",
+    "downloads": "ファイルは GitHub から {total, number} 回ダウンロードされました（Mac {mac, number}、Windows {windows, number}、Linux {linux, number}）。ボット、2 回目のダウンロード、アップデートを含みます。",
+    "downloadsFailed": "GitHub に接続できませんでした。数分後にもう一度お試しください。",
+    "installs": "デスクトップアプリをインストールした人、全期間",
+    "installsHint": "{since, select, none {まだ誰も開いていません。} other {{since} から、各コピーを最初に開いたときに 1 回だけ数えます。}}ボット、2 回目のダウンロード、アップデートは含みません。2 台のコンピューターを使う人は 2 回数えられ、オフラインのコピー、0.2.0 より古いコピー、使用統計をオフにしたコピーは数えません。",
+    "installsMore": "アプリのインストールを見る",
+    "installsOf": "{id, select, total {合計} mac {Mac} windows {Windows} other {Linux}}"
   },
   "reports": {
     "peopleReportSharedChats": "共有チャットやメッセージの報告がここに届きます。表示されるのは報告された内容（とその直前のチャットの一部）だけで、チャットの残りは見えません。自動フィルターはありません：判断はすべてあなたが行います。",
@@ -541,7 +547,7 @@
     "devicesHint": "アカウントにサインインし、過去 30 日間に使われたデバイスです。上で報告できない古いバージョンも含め、すべてのバージョンがここに表示されます。",
     "device": "{app, select, ngtr {ngtr} other {デスクトップアプリ}} {version}",
     "downloads": "バージョン別のダウンロード数",
-    "downloadsHint": "各バージョンのインストーラーが GitHub からダウンロードされた回数です。ダウンロードはインストールではありません：GitHub はボット、ミラー、同じ人の 2 回目のダウンロードも数えます。",
+    "downloadsHint": "各バージョンのインストーラーが GitHub からダウンロードされた回数です。ダウンロードはインストールではありません：GitHub はボット、ミラー、同じ人の 2 回目のダウンロードも数えます。Windows と Linux では、0.7.0 以降、アプリ自身のアップデートも同じファイルをダウンロードするため、数に含まれます。",
     "downloadsFailed": "GitHub に接続できませんでした。数分後にもう一度お試しください。",
     "release": "バージョン",
     "mac": "Mac",
@@ -556,12 +562,13 @@
     "inUseShort": "{range, select, today {今日} 7d {過去 7 日間に} other {過去 30 日間に}}使われたコピー",
     "inUseHint": "最も少ない数：0.2.0 以降で、オンラインで、使用統計がオンのコピーだけです。",
     "downloadsShort": "インストーラーのダウンロード、全期間",
-    "downloadsShortHint": "最も多い数：ボット、ミラー、2 回ダウンロードした人も含みます。",
+    "downloadsShortHint": "最も多い数：ボット、ミラー、2 回ダウンロードした人、Windows と Linux ではアプリ自身のアップデートも含みます。",
     "devicesShort": "サインイン済みのデバイス",
     "devicesShortHint": "過去 30 日間にアカウントにサインインしたデスクトップアプリと ngtr。",
     "inUseTitle": "使われているコピー",
     "installedHint": "初めて開かれた",
     "updatedHint": "新しいバージョンに移行した",
-    "ngtrTotal": "{count, plural, other {npm からの ngtr：過去 7 日間に # 回ダウンロード}}"
+    "ngtrTotal": "{count, plural, other {npm からの ngtr：過去 7 日間に # 回ダウンロード}}",
+    "allVersions": "すべてのバージョン"
   }
 }

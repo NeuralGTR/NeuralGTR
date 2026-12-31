@@ -18,7 +18,7 @@ import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 import { readSealed, writeSealed } from "../keychain.js";
 import { appWindow, askNative, plain } from "./browser-dialogs.js";
-import { ELECTRON_HAS, readManifest, type ExtensionFacts, type ExtensionPlace } from "./browser-extension-rules.js";
+import { readManifest, type ExtensionFacts } from "./browser-extension-rules.js";
 import { ToolError } from "./rules.js";
 
 const t = translator("desktop.browser", appLocale);
@@ -34,16 +34,15 @@ interface Kept {
   off?: true;
 }
 
-/** Where they run: Electron, or the native app's browser engine, which gets all of them when it starts. */
+/** Where they run: the browser engine, which gets all of them when it starts, or without it the system's web view, which loads each. */
 interface Home {
-  has: ExtensionPlace;
   begin?: (s: Session, folders: string[]) => void;
   /** Why it couldn't load one. It looks itself whether the files are those that were said yes to. */
   failed?: (folder: string) => "changed" | "other" | undefined;
   /** One is gone, and what it had stored goes too. */
   removed?: (folder: string) => void;
 }
-let home: Home = { has: ELECTRON_HAS };
+let home: Home = {};
 export const setExtensionHome = (h: Home): void => void (home = h);
 
 const root = () => path.join(app.getPath("userData"), "browser-extensions");
@@ -105,11 +104,6 @@ const loaded = new Map<string, string>();
 
 const load = async (s: Session, id: string) => {
   const now = await sumOf(folder(id));
-  // In the Electron app one may be from before this was looked at. It is taken as it is, once.
-  if (!home.begin && !sums.has(id)) {
-    sums.set(id, now);
-    await saveSums();
-  }
   changed.delete(id);
   if (sums.get(id) !== now) {
     changed.add(id);
@@ -174,7 +168,7 @@ async function facts(dir: string): Promise<ExtensionFacts> {
   const read = readManifest(manifest, (k) => {
     const found = Object.entries(words).find(([name]) => name.toLowerCase() === k.toLowerCase())?.[1] as { message?: unknown } | undefined;
     return typeof found?.message === "string" ? found.message : undefined;
-  }, home.has);
+  });
   if ("error" in read) throw new ToolError(read.error === "theme" ? t("extensionTheme") : read.error === "old" ? t("extensionOld") : t("extensionManifest"));
   return read;
 }

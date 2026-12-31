@@ -643,6 +643,33 @@
       "hosted": "Gehostete Modelle von NeuralGTR",
       "hostedText": "Leg sofort los mit offenen Modellen auf unseren Servern, kostenlos und ohne Konto. Chats werden zum Beantworten dorthin gesendet; wir trainieren nicht damit und protokollieren ihren Text nicht.",
       "recommended": "Empfohlen"
+    },
+    "setup": {
+      "step": "Schritt {step, number} von {steps, number}",
+      "continue": "Weiter",
+      "back": "Zurück",
+      "lookText": "Drei kurze Schritte, dann geht es los. Zuerst: Wie soll es aussehen?",
+      "colors": "Oder ein Farbthema wählen",
+      "accountTitle": "Möchtest du ein Konto?",
+      "accountText": "Du brauchst keins. Ein kostenloses Konto sichert deine Chats und hält sie auf allen deinen Geräten gleich.",
+      "with": "Mit kostenlosem Konto",
+      "withText": "Wähle, was darin gespeichert werden darf.",
+      "saves": "{id, select, sync {Chats, Projekte, Erinnerungen und Einstellungen} providers {Anbieterschlüssel} schedules {Geplante Chats} other {Geteilte Chats}}",
+      "savesHint": "{id, select, sync {Auf jedem Gerät gleich und verschlüsselt, mit einer kurzen Kopie deiner Code-Sitzungen.} providers {Schlüssel, die du im Konto speicherst, auf jedem Gerät nutzen. Schlüssel auf diesem Computer bleiben hier.} schedules {Laufen zu festgelegten Zeiten, auch wenn dieser Computer aus ist.} other {Links zu deinen Chats und Chats mit anderen.}}",
+      "signIn": "Anmelden oder registrieren",
+      "without": "Ohne Konto",
+      "withoutText": "Keine Registrierung. Leg sofort los.",
+      "keepsWorking": "Chats, Code und lokale Modelle funktionieren genauso",
+      "keepsHere": "Deine Chats werden nur auf diesem Computer gespeichert",
+      "missed": "Das fehlt dir dann",
+      "missDevices": "Deine Chats auf deinen anderen Geräten",
+      "missCopy": "Eine Kopie davon, falls dieser Computer verloren geht oder zurückgesetzt wird",
+      "missSchedules": "Geplante Chats",
+      "missSharing": "Chats teilen und mit anderen chatten",
+      "continueWithout": "Ohne Konto fortfahren",
+      "later": "Du kannst dich jederzeit unten in der Seitenleiste anmelden und in den Einstellungen ändern, was gespeichert wird.",
+      "signedIn": "Du bist angemeldet",
+      "signedInText": "{email}. Wähle, was in deinem Konto gespeichert werden darf. Du kannst es später in den Einstellungen ändern."
     }
   },
   "callout": {

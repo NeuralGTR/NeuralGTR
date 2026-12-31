@@ -16,19 +16,17 @@ import { isAppUrl } from "./policy.js";
 /**
  * What's new after an update (docs/product/desktop.md#whats-new-after-an-update): which notes the dialog asks for, from
  * the version last seen (whats-new.json, written when the dialog closes) and the running one. `{ since }` asks for the
- * releases after it; `{ since: null }`, only the running version's: a copy with no record that was used before,
- * i.e. one updated from a version without the dialog. null: nothing to show, a fresh install
- * included.
+ * releases after it. null: nothing to show, a fresh install included.
  */
-export function whatsNewSince(raw: unknown, usedBefore: boolean, running: string): { since: string | null } | null {
+export function whatsNewSince(raw: unknown, running: string): { since: string } | null {
   const seen = (raw as { seen?: unknown } | null)?.seen;
   if (typeof seen === "string" && /^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(seen)) return newer(running, seen) ? { since: seen.replace(/-.*$/, "") } : null;
-  return usedBefore ? { since: null } : null;
+  return null;
 }
 
-/** The feed's notes cut to what the dialog shows: the releases after `since`, or only the running version's when null. */
-export function pickWhatsNew(notes: WhatsNew, since: string | null): WhatsNew | null {
-  const releases = notes.releases.filter((r) => (since ? newer(r.version, since) : r.version === notes.version));
+/** The feed's notes cut to what the dialog shows: the releases after `since`. */
+export function pickWhatsNew(notes: WhatsNew, since: string): WhatsNew | null {
+  const releases = notes.releases.filter((r) => newer(r.version, since));
   return releases.length ? { version: notes.version, releases } : null;
 }
 
@@ -51,8 +49,8 @@ function writeSeen(): void {
 }
 
 /** The notes to show once after an update, or null: nothing new, no feed, or it didn't answer (asked again next launch). */
-async function whatsNew(url: string | null, usedBefore: boolean): Promise<WhatsNew | null> {
-  const ask = whatsNewSince(readSeen(), usedBefore, app.getVersion());
+async function whatsNew(url: string | null): Promise<WhatsNew | null> {
+  const ask = whatsNewSince(readSeen(), app.getVersion());
   if (!ask || !url) return null;
   try {
     const res = await net.fetch(url, { signal: AbortSignal.timeout(15_000) });
@@ -68,18 +66,17 @@ async function whatsNew(url: string | null, usedBefore: boolean): Promise<WhatsN
 }
 
 /**
- * Answers the window's two calls. `url`: the feed's notes for this version, null without a feed. `usedBefore`: this copy ran
- * before it kept which version was seen; any other one without a record is a fresh install, which records its version at
- * once, so its first update shows what changed.
+ * Answers the window's two calls. `url`: the feed's notes for this version, null without a feed. A copy without a
+ * record is a fresh install, which records its version at once, so its first update shows what changed.
  */
-export function installWhatsNew(url: string | null, usedBefore: boolean): void {
-  if (readSeen() === null && !usedBefore) writeSeen();
+export function installWhatsNew(url: string | null): void {
+  if (readSeen() === null) writeSeen();
   const own = (e: IpcMainInvokeEvent) => {
     if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Only NeuralGTR's own page can do this.");
   };
   ipcMain.handle("updates:whats-new", async (e: IpcMainInvokeEvent) => {
     own(e);
-    return { ok: true, value: await whatsNew(url, usedBefore) };
+    return { ok: true, value: await whatsNew(url) };
   });
   ipcMain.handle("updates:whats-new-seen", (e: IpcMainInvokeEvent) => {
     own(e);

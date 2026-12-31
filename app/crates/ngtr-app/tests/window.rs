@@ -3798,7 +3798,7 @@ fn the_middle_mouse_button_closes_a_tab() {
     assert!(s.find("#tab-s1").is_err() && s.find("#tab-s3").is_ok(), "{}", s.look());
 }
 
-/// The host then says which session to show (`window.show`), as it does for the Electron app.
+/// The host then says which session to show (`window.show`).
 #[test]
 fn pressing_a_notification_tells_the_host() {
     let (mut s, stage) = sample();

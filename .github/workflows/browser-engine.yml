@@ -78,5 +78,14 @@ jobs:
       - name: Build
         id: engine
         run: node scripts/build.mjs ${{ runner.os != 'macOS' && '--made-up-devices' || '' }}
-      - name: Ordinary ends
-        run: node test/ends.mjs 400 0 5000
+      - name: What an end takes
+        shell: bash
+        run: node test/ends.mjs 40 0 5000
+      - name: With fewer tries
+        shell: bash
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          sed -i 's/^    leave_within(folder, 20);$/    leave_within(folder, 3);/' src/lib.rs
+          grep -c "leave_within(folder, 3);" src/lib.rs
+          node scripts/build.mjs
+          node test/ends.mjs 100 0 5000

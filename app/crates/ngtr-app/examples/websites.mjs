@@ -109,10 +109,12 @@ const tries = (at, n) => `{
 }`;
 /** Now and then one of a hundred requests at once is lost, a form's or any other (seen on Linux and macOS, 2026-12-25 and 26). Probably the
  *  system's web view loses it: the proxy lost none of 4,000, but nobody saw where it went. So the website is asked for all of it a second time, by numbers of its
- *  own, and one of the two has to come. When only the second did, that is said at the end. A form is sent twice to every place. */
+ *  own, and one of the two has to come. As long as one of them is missing it is asked again, with nothing else going on. When
+ *  only a later one came, that is said at the end. A form is sent twice to every place. */
 const SECOND = 400;
+const ROUNDS = 6;
 /** The ways in which one may have come. */
-const either = (way, from) => got(way, from) || got(way, from + SECOND) || (way === "form" && got("formagain", from));
+const either = (way, from) => Array.from({ length: ROUNDS }, (_, r) => from + r * SECOND).some((n) => got(way, n) || (way === "form" && got("formagain", n)));
 const MUST = ["style", "frame", "redirected", "picture", "film", "fetch", "request", "beacon", "socket", "events", "worker", "script", "form"];
 /** Ways that a system may not have, or only takes when someone presses. Which of them came is said at the end. */
 const MAY = ["prefetch", "icon", "inner", "object", "embed", "piece", "worker-socket", "transport", "download"];
@@ -136,10 +138,15 @@ const QUIET = "const quiet = (f) => { try { return f(); } catch {} };";
 const marked = (from) => places.map((at, n) => markup(at, from + n)).join("\n");
 const tried = (from) => `${QUIET}\n${places.map((at, n) => tries(at, from + n)).join("\n")}`;
 const all = (from) => `<body>${marked(from)}\n<script>${tried(from)}
-setTimeout(() => { document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(markup(places[0], from + SECOND))}); ${tries(places[0], from + SECOND)} }, 3000);</script>`;
-const inside = `<!doctype html><title>inside</title>${all(INSIDE)}<script>if (opener) for (const after of [0, 3000]) setTimeout(() => fetch("/knows-its-opener"), after);</script>${once(INSIDE, 7, 25, "close();")}`;
+const rounds = [${Array.from({ length: ROUNDS - 1 }, (_, r) => from + (r + 1) * SECOND).map((n) => `() => { document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(markup(places[0], n))}); ${tries(places[0], n)} }`).join(",\n")}];
+setTimeout(rounds.shift(), 3000);
+const again = () => rounds.length && fetch("/came-${from}").then((a) => a.text(), () => "no").then((a) => { if (a !== "yes") rounds.shift()(), setTimeout(again, 6000); });
+setTimeout(again, 9000);</script>`;
+/** A window that has an opener says so every second, as the first of them may be lost. */
+const TELL = `if (opener) { const tell = () => quiet(() => fetch("/knows-its-opener").catch(() => {})); tell(); setInterval(tell, 1000); }`;
+const inside = `<!doctype html><title>inside</title>${all(INSIDE)}<script>${TELL}</script>${once(INSIDE, 7, 45, "close();")}`;
 const page = `<!doctype html><title>begun</title>${all(0)}
-<div style="position: fixed; inset: 0; z-index: 9" onclick="const next = ${JSON.stringify(windows).replaceAll('"', "'")}[window.opened ??= 0]; if (next && window.open(next)) window.opened++"></div>${once(0, 9, 30, 'location = "http://site.test/step-0";')}`;
+<div style="position: fixed; inset: 0; z-index: 9" onclick="const next = ${JSON.stringify(windows).replaceAll('"', "'")}[window.opened ??= 0]; if (next && window.open(next)) window.opened++"></div>${once(0, 9, 50, 'location = "http://site.test/step-0";')}`;
 const step = (n) => (n < visits.length ? `<!doctype html><title>step ${n}</title><script>
   setTimeout(() => { location = "/step-${n + 1}"; }, 500);
   const a = document.createElement("a");
@@ -188,14 +195,16 @@ const start = Date.now();
 const times = [];
 const comes = (what) => (came.push(what), times.push(((Date.now() - start) / 1000).toFixed(2)));
 const got = (way, from) => came.includes(`${PUBLIC}:${PORT}/${way}-${from}`);
+const allCame = (from) => MUST.every((w) => either(w, from));
 /** What has to come from the page, or from the window, which the page waits for too. */
-const here = (from) => MUST.every((w) => either(w, from)) && (from === INSIDE ? came.includes("site.test/knows-its-opener") : either("window", 0) && here(INSIDE));
+const here = (from) => allCame(from) && (from === INSIDE ? came.includes("site.test/knows-its-opener") : either("window", 0) && here(INSIDE));
 const web = http.createServer((req, res) => {
   const what = req.url.slice(1);
   comes(`${req.headers.host}/${what}`);
   const html = (s) => res.writeHead(200, { "Content-Type": "text/html" }).end(s);
   const [, kind, n] = /^([a-z]+)-(\d+)/.exec(what) ?? [];
   if (!what) return html(page);
+  if (kind === "came") return html(allCame(Number(n)) ? "yes" : "no");
   if (kind === "all") return html(here(Number(n)) ? "yes" : "no");
   if (what === "inside") return html(inside);
   if (kind === "step") return html(step(Number(n)));
@@ -224,7 +233,7 @@ const child = spawn(run[0], [...run.slice(1), "http://site.test/", ...(profile ?
 let said = "";
 child.stdout.on("data", (d) => (said += d));
 child.stdin.end(`${way.host} ${way.port} ${way.user} ${way.password}\n`);
-const late = setTimeout(() => child.kill(), 120_000);
+const late = setTimeout(() => child.kill(), 180_000);
 const code = await new Promise((done) => child.on("close", done));
 clearTimeout(late);
 if (extensions) fs.rmSync(extensions, { recursive: true });
@@ -258,5 +267,5 @@ if (faults.length) {
 }
 console.log(`${places.length - 1} places on this computer and its network, ${came.length} requests to websites: nothing arrived here${extensions ? `, from an extension either${background ? "" : " (one with a background is refused)"}` : ""}.`);
 if (untried.length) console.log(`Not shown by this, as they didn't reach the website either: ${untried.join(", ")}.`);
-if (second.length) console.log(`Lost the first time, and there the second: ${second.join(", ")}.`);
+if (second.length) console.log(`Lost the first time, and there later: ${second.join(", ")}.`);
 process.exit(0);

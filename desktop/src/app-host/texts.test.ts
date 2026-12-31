@@ -1,6 +1,6 @@
 /**
  * Every text of the app is either shown by the native app or its host, or listed with the reason it isn't
- * (unused-texts.ts), so that nothing the Electron app says is left out unnoticed.
+ * (unused-texts.ts), so that nothing is left out unnoticed.
  *
  * What the host uses is read from the files esbuild puts in its bundles, what the window uses from its Rust source.
  * A text counts as used by a file that names its key: whole, after the part of the catalog the file reads

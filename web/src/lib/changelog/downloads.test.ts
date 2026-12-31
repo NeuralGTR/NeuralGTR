@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { allDownloads } from "@/lib/analytics/installs";
 import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
 import { parseReleases } from "./changelog";
@@ -83,5 +84,12 @@ describe("installerDownloads", () => {
     const files = { "NeuralGTR-0.2.0-macos-aarch64.dmg": 5, "NeuralGTR-0.2.0-macos-aarch64.zip": 90, "NeuralGTR-0.2.0-windows-x86_64.exe": 6, "NeuralGTR-0.2.0-linux-x86_64.deb": 1, "NeuralGTR-0.2.0-linux-aarch64.tar.xz": 2, "NeuralGTR-Native-latest.json": 90, "neuralgtr-native_0.2.0_all.deb": 90 };
     const reply = [{ ...RELEASES_REPLY.find((r) => r.tag_name === "v0.2.0")!, assets: Object.entries(files).map(([name, download_count]) => ({ name, download_count, state: "uploaded", browser_download_url: `${DL}${name}` })) }];
     expect(installerDownloads(parseReleases(reply))).toEqual([{ version: "0.2.0", date: "2026-02-01", mac: 5, windows: 6, linux: 3 }]);
+  });
+
+  it("adds up every release for the total since the first one, both Windows installers of old and new releases with it", () => {
+    const of = (tag: string, files: Record<string, number>) => ({ ...RELEASES_REPLY.find((r) => r.tag_name === "v0.2.0")!, tag_name: tag, assets: Object.entries(files).map(([name, download_count]) => ({ name, download_count, state: "uploaded", browser_download_url: `${DL}${name}` })) });
+    const reply = [of("v0.7.1", { "NeuralGTR-0.7.1-windows-x86_64.exe": 4, "NeuralGTR-0.7.1-windows-aarch64.exe": 1, "NeuralGTR-0.7.1-macos-aarch64.dmg": 3 }), of("v0.6.1", { "NeuralGTR-0.6.1-x64-Setup.exe": 15, "NeuralGTR-0.6.1-arm64-Setup.exe": 12, "neuralgtr_0.6.1_amd64.deb": 10 })];
+    expect(allDownloads(installerDownloads(parseReleases(reply)))).toEqual({ mac: 3, windows: 32, linux: 10, total: 45 });
+    expect(allDownloads([])).toEqual({ mac: 0, windows: 0, linux: 0, total: 0 });
   });
 });

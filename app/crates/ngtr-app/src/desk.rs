@@ -1372,8 +1372,7 @@ impl App for Desk {
         true
     }
 
-    /// The top row of the sidebars, which macOS has its buttons in the middle of: `trafficLightPosition` in
-    /// `desktop/src/main.ts`, which is the same over a lower row too.
+    /// The top row of the sidebars, which macOS has its buttons in the middle of. They stay there over a lower row too.
     fn title_bar_height(&self) -> Option<f64> {
         Some(64.0)
     }

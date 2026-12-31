@@ -1,6 +1,6 @@
 /**
- * Code on another computer in the native app (docs/product/remote.md#projects-over-ssh-and-in-wsl): what the page does in
- * the Electron app (web/src/lib/elsewhere/link.ts). The connection is the main process's (src/code/elsewhere-ipc.ts);
+ * Code on another computer in the native app (docs/product/remote.md#projects-over-ssh-and-in-wsl).
+ * The connection is src/code/elsewhere-ipc.ts's;
  * once it is up, the window's view, its commands and Code's calls go to that computer's agent, until the person comes
  * back. The window is told to read everything again whenever that changes, and what the connection is doing (`app:elsewhere`).
  *
@@ -48,6 +48,8 @@ export async function inPlace(channel: string, arg: unknown): Promise<unknown> {
   if (!there) return invoke(channel, arg);
   if (channel === "agent:snapshot") return view(there);
   if (channel === "agent:command") return there({ t: "command", cmd: arg as HostCommand });
+  // Which folders are open there is the connection's to keep: a paired device may not change it, so it is no REMOTE_CALLS.
+  if (channel === "code:remove-project") return invoke("elsewhere:close-folder", arg);
   if (REMOTE_CALLS.has(channel) && (named(arg) || !OWN_TOO.has(channel))) return there({ t: "call", channel, arg });
   if (named(arg) || HERE_ONLY.has(channel)) throw new Error("That only works for projects on this computer.");
   return invoke(channel, arg);
@@ -122,7 +124,7 @@ export function openElsewhere(o: {
   return {
     calls,
     on: () => place.on,
-    /** What the main process told the page. Whether it was about this. */
+    /** What elsewhere-ipc.ts tells of the connection. Whether it was about this. */
     told(channel: string, data: unknown): boolean {
       if (channel === "elsewhere:state") {
         const { target, state } = data as { target: Target; state: LinkState };

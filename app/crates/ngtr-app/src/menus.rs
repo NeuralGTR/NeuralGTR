@@ -1,8 +1,8 @@
-//! The menu bar, as `desktop/src/menu.ts` has it: the same menus, items, words and keys. An item does what its key does
+//! The menu bar: its menus, items, words and keys. An item does what its key does
 //! ([`Desk::does`]), in the chats or in Code, whichever is in front; one that has nothing to do now is grey. On Windows and Linux,
-//! where the Electron app shows none, it stays away until Alt is pressed.
+//! it stays away until Alt is pressed.
 //!
-//! Not here: what Chromium does to a page (its zoom, pasting without style, speech).
+//! Not here: what a browser does to a page (its zoom, pasting without style, speech).
 
 use everglass::prelude::*;
 use ngtr_chat::ChatCommand;

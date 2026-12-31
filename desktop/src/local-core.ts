@@ -3,8 +3,8 @@
  * Face's search and downloads, and the gateway that loads a model when a request names it (local-runner.ts). The desktop
  * app (local-models.ts, with its IPC, native dialogs, keychain and MLX engine around it) and `ngtr models serve`
  * (cli/local-models.ts, docs/product/local-models.md#running-on-a-server) both run this one implementation, so the rules
- * that decide what fits, which file is downloaded and the context a model gets can't drift apart. Nothing here imports
- * Electron.
+ * that decide what fits, which file is downloaded and the context a model gets can't drift apart. Nothing here needs
+ * the app.
  *
  * Models come from the user's own disk (picked, or found in Ollama's and LM Studio's folders; used in place) or are
  * downloaded from Hugging Face into `<data>/models` on the user's request. Callers name repositories, quantization names
@@ -269,7 +269,7 @@ function weightsOf(m: Pick<LocalModel, "path" | "engine">): string {
 }
 
 /**
- * Whether deleting it here frees nothing: 0.7.0 took over the Electron app's downloads as the same files under names of its own, so
+ * Whether deleting it here frees nothing: 0.7.0 took over the downloads of the app before it as the same files under names of its own, so
  * that app may still have it.
  */
 export function sharedFile(m: Pick<LocalModel, "path" | "engine" | "managed">): boolean {

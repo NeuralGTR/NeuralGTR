@@ -666,8 +666,4 @@ export async function installAccount(show: () => void): Promise<void> {
     broadcast();
     return view();
   });
-  handle("account:sign-out", () => {
-    dispatch({ type: "sign-out" });
-    return view();
-  });
 }

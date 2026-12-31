@@ -1,7 +1,7 @@
 /**
  * The app's chats, settings and account (docs/product/desktop-core.md#chats-settings-and-accounts): the web app's own
- * code in a worker thread (web/src/lib/workspace/worker.ts), which finds here what it has in the Electron window: the
- * bundled server, the main process's calls and events, and a file to keep things in. The app asks with `chat:state` and
+ * code in a worker thread (web/src/lib/workspace/worker.ts), which finds here what it needs: the
+ * bundled server, the host's calls and events, and a file to keep things in. The app asks with `chat:state` and
  * `chat:command`, and hears `chat:event`; `chat:reset` means the worker started again and the state is asked for anew.
  */
 
@@ -17,7 +17,7 @@ export interface WorkspaceHost {
   /** The worker's bundle. */
   script: string;
   data: () => Omit<WorkspaceData, "code">;
-  /** A call a window of the Electron app may make. */
+  /** A call of the ones a window may make (bridge-calls.ts). */
   call: (channel: string, arg: unknown) => Promise<unknown>;
   notice: (channel: string, data: unknown) => void;
   /** Why chats and settings can't be saved now, and null when they can again. */

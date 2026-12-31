@@ -21,7 +21,7 @@ use crate::canvas::{Draw, Drawing};
 use crate::chats_account::{SignIn, Signing};
 use crate::chats_settings::{Setting, Setup, save, saving};
 use crate::desk::{Msg, Out, Tag};
-use crate::first::First;
+use crate::first::{First, Step};
 use crate::local_offer::{OfferAsk, Offered, Offers};
 use crate::made_video::{self, Heard, Video};
 use crate::projects::{self, Projects};
@@ -352,6 +352,8 @@ pub(crate) struct Chats {
     pub news: Option<crate::whats_new::News>,
     /// The first start's question was answered here, and the host still has it open.
     pub(crate) welcomed: bool,
+    /// How far the first start's setup is.
+    pub(crate) step: Step,
     /// The tip on screen, and whether the sidebar is there and the window is a phone's, which decide what one can be about.
     pub tip: Option<Tip>,
     pub side: bool,

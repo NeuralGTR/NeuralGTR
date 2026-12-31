@@ -1,6 +1,5 @@
 //! What is drawn over the screen, as pictures in memory: the glow along the edges, NeuralGTR's cursor with the ripple of a
-//! click, and the bar. The Electron app draws the same with HTML (desktop/src/code/screen-system.ts, the bar's words too):
-//! change them together.
+//! click, and the bar.
 
 use ab_glyph::{Font, FontRef, PxScale, ScaleFont, point};
 

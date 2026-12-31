@@ -2,7 +2,7 @@
  * The project tools NeuralGTR Code's agent calls (read, edit, search, commands, git, background commands, the
  * terminal), run with the hooks around them, and after an edit the project's formatter and language server. Shared by the app's IPC
  * handler (host.ts, which adds the sender check and the approval of a project's hooks) and by `ngtr`'s in-process
- * host (local-calls.ts). Plain Node: nothing here touches Electron.
+ * host (local-calls.ts). Plain Node: nothing here needs the app.
  */
 
 import { readFileSync } from "node:fs";

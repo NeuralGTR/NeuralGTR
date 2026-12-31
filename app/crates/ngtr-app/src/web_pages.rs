@@ -1,6 +1,5 @@
 //! The pages of the built-in browser (docs/product/desktop-core.md#the-built-in-browser): the system's web views, which the
-//! app's host tells what to do (`app:web`) and hears from (`app:web-said`), as the Electron app's main process does with
-//! Chromium's (`desktop/src/app-host/web-view.ts`). What a tab is, what the agent may do in it and what the user is asked is the
+//! app's host tells what to do (`app:web`) and hears from (`app:web-said`, `desktop/src/app-host/web-view.ts`). What a tab is, what the agent may do in it and what the user is asked is the
 //! host's; where a page may go by itself is answered here, since a page can't wait for it.
 //!
 //! Every page is a view of one window from the moment it is opened, seen or not, so the agent can use it with the panel closed.

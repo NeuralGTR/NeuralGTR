@@ -15,8 +15,11 @@ const entry = pin.archives[`${process.platform}-${process.arch}`];
 if (!entry) throw new Error(`The browser engine isn't built for ${process.platform}-${process.arch} yet.`);
 const chromium = path.join(build, "chromium");
 
-// Our own build has the name of the CEF project's, so the checksum says which one is there.
-if (!existsSync(path.join(chromium, "archive.json")) || JSON.parse(readFileSync(path.join(chromium, "archive.json"), "utf8")).sha256 !== entry.sha256) {
+/** Puts an archive's parts where the cef crate looks for them, unless they are there. */
+async function unpacked(at, entry) {
+  const says = path.join(at, "archive.json");
+  // Our own build has the name of the CEF project's, so the checksum says which one is there.
+  if (existsSync(says) && JSON.parse(readFileSync(says, "utf8")).sha256 === entry.sha256) return;
   const file = await pinnedArchive(entry.from + encodeURIComponent(entry.file), entry);
   mkdirSync(build, { recursive: true });
   const fresh = mkdtempSync(path.join(build, "fetch-"));
@@ -31,9 +34,19 @@ if (!existsSync(path.join(chromium, "archive.json")) || JSON.parse(readFileSync(
   // It comes with 1.2 GB of names for debugging.
   if (process.platform === "linux") execFileSync("strip", ["--strip-unneeded", path.join(all, "libcef.so")]);
   writeFileSync(path.join(all, "archive.json"), JSON.stringify({ type: "minimal", name: entry.file, sha1: "", sha256: entry.sha256 }));
-  rmSync(chromium, { recursive: true, force: true });
-  renameSync(all, chromium);
+  rmSync(at, { recursive: true, force: true });
+  mkdirSync(path.dirname(at), { recursive: true });
+  renameSync(all, at);
   rmSync(fresh, { recursive: true });
+}
+await unpacked(chromium, entry);
+// Where the crate is made for an older one it wants that one's headers and libraries, and would fetch them by itself, checked by a SHA-1 of
+// the server they come from. In the folder where it looks for them first are those that we pinned. Nothing in the package is from there
+// but the small part of CEF that is linked into our programs.
+if (pin.crate) {
+  const system = { darwin: "macos", win32: "windows" }[process.platform] ?? process.platform;
+  const its = pin.crate.archives[`${process.platform}-${process.arch}`];
+  await unpacked(path.join(chromium, pin.crate.release.split("+")[0], `cef_${system}_${process.arch === "arm64" ? "aarch64" : "x86_64"}`), { from: pin.crate.from, ...its });
 }
 if (process.argv.includes("--fetch")) process.exit(0);
 
@@ -41,7 +54,7 @@ const windows = process.platform === "win32";
 const release = process.argv.includes("--release");
 // On Windows Chromium's starter loads the engine as a DLL (src/windows.rs).
 const what = windows ? ["rustc", "--lib", "--crate-type", "cdylib"] : ["build"];
-execFileSync("cargo", [...what, "--locked", ...(release ? ["--release"] : []), ...(process.argv.includes("--made-up-devices") ? ["--features", "made-up-devices"] : [])], { cwd: root, stdio: "inherit", env: { ...process.env, CEF_PATH: chromium } });
+execFileSync("cargo", [...what, "--locked", ...(release ? ["--release"] : []), ...(process.argv.includes("--made-up-devices") ? ["--features", "made-up-devices"] : [])], { cwd: root, stdio: "inherit", env: { ...process.env, CEF_PATH: chromium, CEF_DOWNLOAD_URL: "https://pin-it-in-chromium-json.invalid" } });
 const target = path.join(process.env.CARGO_TARGET_DIR ?? path.join(root, "target"), release ? "release" : "debug");
 
 if (process.platform !== "darwin") {

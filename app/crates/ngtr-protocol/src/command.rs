@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::item::is_false;
 use crate::{Cloud, Extra, Mode, Session};
 
-/// The commands a host takes over a connection (`COMMAND_TYPES`; the `browser.*` ones are the Electron window's only).
+/// The commands a host takes over a connection (`COMMAND_TYPES`), without the `browser.*` ones, which this app doesn't send.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all_fields = "camelCase")]
 pub enum HostCommand {

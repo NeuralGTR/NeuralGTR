@@ -18,7 +18,6 @@ import { keychainAvailable, readSealed, writeSealed } from "../keychain.js";
 
 import { attentionWatcher } from "@/lib/agent/attention";
 import type { RunView } from "@/lib/agent/protocol";
-import { decodeDeviceConnections } from "@/lib/models/providers";
 import { LISTED_BEAT_MS } from "@/lib/pairing/computers";
 import {
   ACCESS_LEVELS as ACCESS,
@@ -71,7 +70,7 @@ type FromHost =
   | { t: "remote-call"; id: number; channel: string; arg: unknown };
 
 
-// The main process is one bundle, dist/main.js (scripts/build-main.mjs), so this is dist/.
+// The app's host is one bundle, dist/app-host.js (scripts/native-host.mjs), so this is dist/.
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 function hostScript(): string {
@@ -88,11 +87,6 @@ async function loadDeviceKeys(): Promise<DeviceKeys> {
 
 /** The window's This-device keys: the kept ones at launch, then what the window says. */
 let keys: DeviceKeys = deviceKeysFrom(null);
-
-/** Which keys typed for this device there are, by their providers' names: never a key, nor an address, which may have one in it. */
-export function deviceKeyNames(): { providers: string[]; search: boolean } {
-  return { providers: decodeDeviceConnections(keys.providers).map((c) => (URL.canParse(c.label) ? new URL(c.label).host : c.label)), search: !!keys.search };
-}
 
 /** Why the keychain doesn't have the newest keys, null when it has them. The native app's host asks (src/app-host/held-keys.ts). */
 let unsealed: Promise<string | null> = Promise.resolve(null);
@@ -191,7 +185,7 @@ type Seen =
   | { type: "run.changed"; id: string; run: RunView | null }
   | { type: "automations.changed"; automations: { enabled: boolean }[] };
 
-/** What keeps the app running without a window (src/lifecycle.ts). */
+/** What keeps the app running without a window (`app:work`). */
 export interface Work {
   running: number;
   automations: number;
@@ -485,7 +479,7 @@ export async function installAgentHost(server: { origin: string; token: string }
 
   handle("agent:command", async (cmd) => (typeof cmd.type === "string" ? ask({ t: "command", cmd }) : { ok: false, error: "Not a command." }));
   handle("agent:snapshot", async () => ask({ t: "snapshot" }));
-  // Not the preload's: a page asks its own server. The native app asks here (src/app-host/main.ts).
+  // Not among CALLS: the app's host asks here (src/app-host/main.ts).
   handle("code:models", async () => ask({ t: "models" }));
   handle("agent:config", async (config) => {
     const a = (config.settings as { attention?: { sound?: unknown; notify?: unknown } } | undefined)?.attention;

@@ -1,6 +1,6 @@
 /**
- * What the native app may call (docs/product/desktop-core.md#what-the-app-calls): what a window of the Electron app may
- * (bridge-calls.ts), and a few calls of the host's own. Anything else is refused.
+ * What the native app may call (docs/product/desktop-core.md#what-the-app-calls): those of
+ * bridge-calls.ts, and a few calls of the host's own. Anything else is refused.
  */
 
 import path from "node:path";
@@ -25,7 +25,6 @@ import { openEngine } from "./engine-pages.js";
 import { visualOf } from "./visuals.js";
 import { agentsOf, commandAction, commandsOf } from "./slash.js";
 import { type Session as WebSession, setWebOrders, takesExtensions, webSaid } from "./web-view.js";
-import { ENGINE_HAS } from "../code/browser-extension-rules.js";
 import { setExtensionHome } from "../code/browser-extensions.js";
 import { limitBrowser } from "../code/browser.js";
 
@@ -34,7 +33,7 @@ const ENGINE = process.env.NEURALGTR_BROWSER_ENGINE === "on";
 
 /** Commands, the view and the settings have their own way in. */
 const NOT_CALLS = new Set(["agent:command", "agent:snapshot", "agent:config"]);
-/** Dropped files, whose paths the preload gives for a page's drop. */
+/** What was dropped on the window, by its paths. */
 const ALSO = new Set(["code:stage-dropped"]);
 
 export interface AppInfo {
@@ -52,7 +51,6 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
   // Only on macOS does the system keep the engine to the proxy, whatever an extension does (docs/product/engine-extensions.md).
   if (engine)
     setExtensionHome({
-      has: ENGINE_HAS,
       begin: (s, folders) => (s as unknown as WebSession).begin(folders),
       failed: engine.unloaded,
       removed: engine.forget,

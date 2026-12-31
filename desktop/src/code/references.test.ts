@@ -1,10 +1,11 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { listReferences, mentionedReferences, parseReferences, referenceTool, setReferenceApproval, type Reference } from "./references";
+import { keepClonesIn, listReferences, parseReferences, referenceTool, setReferenceApproval, type Reference } from "./references";
 
 // Real files and the real git: HOME points at a temp folder, so the user's file and the clones land there.
 const savedHome = process.env.HOME;
@@ -116,16 +117,19 @@ describe("the reference tool", () => {
     await expect(referenceTool(refs(), a)).rejects.toThrow(why);
   });
 
-  it("says plainly when a repository can't be cloned", async () => {
+  it("clones a repository into the folder it was given, and says plainly when it can't", async () => {
     const [r] = parseReferences(JSON.stringify({ lib: "https://127.0.0.1:1/team/lib.git" }), project, "user");
+    const clones = path.join(home, "data", "references");
+    keepClonesIn(clones);
+    const before = readdirSync(home);
     await expect(referenceTool([r], { name: "lib" })).rejects.toThrow("Couldn't clone https://127.0.0.1:1/team/lib.git");
-  });
-});
-
-describe("@name in a message", () => {
-  it("finds named references, not e-mail addresses", () => {
-    const refs = parseReferences(JSON.stringify({ docs: "../product-docs", effect: "Effect-TS/effect" }), project, "user");
-    expect(mentionedReferences("check @docs and mail me@effect.dev", refs).map((r) => r.name)).toEqual(["docs"]);
-    expect(mentionedReferences("@Effect: how do layers work?", refs).map((r) => r.name)).toEqual(["effect"]);
+    // It was tried in the folder that was given, and nowhere else.
+    expect(readdirSync(home).sort()).toEqual([...before, "data"].sort());
+    // One that was cloned today is read from there.
+    const clone = path.join(clones, `127.0.0.1-1-team-lib-${createHash("sha256").update(r.target).digest("hex").slice(0, 8)}`);
+    mkdirSync(path.join(clone, ".git"), { recursive: true });
+    writeFileSync(path.join(clone, "README.md"), "The library\n");
+    writeFileSync(`${clone}.fetched`, String(Date.now()));
+    expect((await referenceTool([r], { name: "lib", path: "README.md" })).output).toContain("The library");
   });
 });

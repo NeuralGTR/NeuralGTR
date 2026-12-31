@@ -88,7 +88,7 @@ describe("env files", () => {
 });
 
 describe("a request to the bundled server that gets no answer", () => {
-  const SCRIPT = "/_next/static/chunks/a.js";
+  const MODELS = "/api/models";
   /** Answers with each of these in turn, and says how often it was asked. */
   const server = (...answers: (Response | Error)[]) => {
     const asked = { times: 0 };
@@ -104,15 +104,13 @@ describe("a request to the bundled server that gets no answer", () => {
 
   it("is asked again when it only reads, and the log hears why", async () => {
     const said: string[] = [];
-    const { ask, asked } = server(new Error("net::ERR_NETWORK_CHANGED"), new Response("ok", { headers: { "content-type": "text/javascript" } }));
-    const res = await askServer("GET", SCRIPT, ask, (why) => said.push(why));
-    expect([await res.text(), res.headers.get("content-type"), asked.times]).toEqual(["ok", "text/javascript", 2]);
-    expect(said).toEqual([`GET ${SCRIPT}: net::ERR_NETWORK_CHANGED, asked again`]);
+    const { ask, asked } = server(new Error("net::ERR_NETWORK_CHANGED"), new Response("ok", { headers: { "content-type": "application/json" } }));
+    const res = await askServer("GET", MODELS, ask, (why) => said.push(why));
+    expect([await res.text(), res.headers.get("content-type"), asked.times]).toEqual(["ok", "application/json", 2]);
+    expect(said).toEqual([`GET ${MODELS}: net::ERR_NETWORK_CHANGED, asked again`]);
   });
 
-  it("gets a file of the page whole even when the first answer broke off, and leaves other answers streaming", async () => {
-    const file = server(brokenOff(), new Response("whole"));
-    expect(await (await askServer("GET", SCRIPT, file.ask, () => {})).text()).toBe("whole");
+  it("leaves an answer streaming, also one that breaks off", async () => {
     const reply = server(brokenOff());
     await expect((await askServer("GET", "/api/x", reply.ask, () => {})).text()).rejects.toThrow("broke off");
     expect(reply.asked.times).toBe(1);
@@ -129,6 +127,6 @@ describe("a request to the bundled server that gets no answer", () => {
 
   it("passes on an answer that says no as it is", async () => {
     const { ask, asked } = server(new Response("gone", { status: 404 }));
-    expect([(await askServer("GET", SCRIPT, ask, () => {})).status, asked.times]).toEqual([404, 1]);
+    expect([(await askServer("GET", MODELS, ask, () => {})).status, asked.times]).toEqual([404, 1]);
   });
 });

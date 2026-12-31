@@ -1,7 +1,6 @@
 /**
- * The way the native app's own requests reach the bundled web app: chats, uploads, the account's pages of data. Where
- * the Electron window has `neuralgtr://app`, the native app has this loopback address and a key of this launch, and a
- * request through it is answered the same way (`WebServer.answer`, src/web-server.ts). Other programs and web pages on
+ * The way the native app's own requests reach the bundled web app: chats, uploads, the account's pages of data. The app
+ * has this loopback address and a key of this launch, and a request through it is answered by `WebServer.answer` (src/web-server.ts). Other programs and web pages on
  * the computer don't have the key, and the server's own secret never leaves this process.
  */
 

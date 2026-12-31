@@ -1,7 +1,7 @@
 /**
  * What the host's modules need of the app and the computer (docs/product/desktop-core.md#the-app-host): windows, dialogs, notifications,
  * the clipboard, the keychain, pages and processes. What only the program with the windows can do is asked of it (native.ts); the
- * rest is Node's. The names and shapes are Electron's, which these modules were written for. It has the parts they use and no more.
+ * rest is Node's. The names and shapes are the ones these modules were written for. It has the parts they use and no more.
  *
  * A question without an answer is a no: the cancel button, no folder, no keychain.
  */

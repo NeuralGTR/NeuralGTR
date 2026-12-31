@@ -48,7 +48,7 @@ function usedBefore(): boolean {
 }
 
 /**
- * A no said in the Electron app, which this one followed, holds here too. That app's folder is beside this one's; it is only
+ * A no said in the app before this one holds here too. That app's folder is beside this one's; it is only
  * read, and only until something was chosen here.
  */
 function keepTheNo(data: string): void {

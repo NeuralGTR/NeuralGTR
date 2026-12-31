@@ -1,6 +1,6 @@
 /**
  * Pure rules for signing NeuralGTR Desktop in to a NeuralGTR service (docs/product/desktop.md#signing-in), kept free of
- * Electron imports so they can be unit tested: the sign-in's lifecycle (web/AGENTS.md#lifecycles-are-state-machines;
+ * the system's parts so they can be unit tested: the sign-in's lifecycle (web/AGENTS.md#lifecycles-are-state-machines;
  * src/account.ts is its driver), which service addresses are accepted, and which of the window's requests go to the
  * phone relay and the hosted models (the account's own are in web/src/lib/accounts/features.ts, shared with the web app).
  */

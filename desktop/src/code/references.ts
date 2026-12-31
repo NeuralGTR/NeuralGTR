@@ -6,7 +6,7 @@
  *   { "docs": { "source": "../product-docs", "use": "How features should behave" }, "effect": "Effect-TS/effect" }
  *
  * A folder is read where it is; a repository (`owner/repo` on GitHub, or an https:// git URL) is cloned shallowly
- * into the app's data folder and refreshed at most once a day when it is used. The agent only reads them, through the
+ * into the data folder of the app or `ngtr` and refreshed at most once a day when it is used. The agent only reads them, through the
  * `reference` tool; the system prompt lists each one with its line on when to use it, and `@name` in a message
  * attaches one.
  *
@@ -81,17 +81,11 @@ function target(name: string, source: string, base: string, home: string): { kin
   throw new ToolError(`The reference ${name}'s source must be a folder (./, ../, / or ~), owner/repo on GitHub, or an https:// git URL.`);
 }
 
-/** Where references' clones live: the app's data folder (the same one ngtr uses). */
-export function referencesDir(): string {
-  const home = os.homedir();
-  const app =
-    process.platform === "darwin"
-      ? path.join(home, "Library", "Application Support", "NeuralGTR")
-      : process.platform === "win32"
-        ? path.join(process.env.APPDATA ?? path.join(home, "AppData", "Roaming"), "NeuralGTR")
-        : path.join(process.env.XDG_CONFIG_HOME ?? path.join(home, ".config"), "NeuralGTR");
-  return path.join(app, "references");
-}
+let clones: string | null = null;
+/** Where the clones go: a folder of its own in the data folder of whoever runs this, the app or `ngtr`. */
+export const keepClonesIn = (dir: string) => {
+  clones = dir;
+};
 
 /** Approves a project's references.json (its hash); the main process sets this, so elsewhere a project's file isn't used. */
 export type ApproveReferences = (project: { id: string; unattended?: boolean }, hash: string, text: string, refs: Reference[]) => Promise<boolean>;
@@ -160,8 +154,9 @@ export async function referenceFolder(r: Reference, signal?: AbortSignal): Promi
     if (!s?.isDirectory()) throw new ToolError(`The reference ${r.name} is the folder ${r.target}, which isn't there.`);
     return { folder: r.target };
   }
+  const dir = clones;
+  if (!dir) throw new ToolError(`There is no folder to clone the reference ${r.name} into.`);
   const id = `${r.target.replace(/^https:\/\//, "").replace(/\.git$/, "").replace(/[^\w.-]+/g, "-").slice(0, 60)}-${createHash("sha256").update(r.target).digest("hex").slice(0, 8)}`;
-  const dir = referencesDir();
   const folder = path.join(dir, id);
   const stamp = path.join(dir, `${id}.fetched`);
   const fetched = Number((await readText(stamp)) ?? 0);
@@ -266,10 +261,4 @@ export async function referenceTool(
 export async function referencesForPrompt(p: ReferenceProject): Promise<{ references: Pick<Reference, "name" | "kind" | "source" | "use">[]; notes: string[] }> {
   const { references, notes } = await listReferences(p);
   return { references: references.map(({ name, kind, source, use }) => ({ name, kind, source, use })), notes };
-}
-
-/** The note a message gets for each reference it names with `@name` (an e-mail address isn't a mention). */
-export function mentionedReferences(text: string, refs: readonly Reference[]): Reference[] {
-  const names = new Set([...text.matchAll(/(?:^|\s)@([\w-]+)/g)].map((m) => m[1].toLowerCase()));
-  return refs.filter((r) => names.has(r.name.toLowerCase()));
 }

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { Notice } from "@/components/account/ui";
 import { useAdminData } from "@/hooks/use-admin-data";
-import { INSTALL_RANGES, type InstallRange, type InstallsReport } from "@/lib/analytics/installs";
+import { INSTALL_RANGES, allDownloads, type InstallRange, type InstallsReport } from "@/lib/analytics/installs";
 
 import { Block, Choice, Figures, Loading, Table, Top } from "../shared";
 import { ColumnChart } from "./column-chart";
@@ -31,7 +31,7 @@ export function Installs() {
   if (!r) return error ? <Notice>{error}</Notice> : <Loading />;
   const change = r.before ? (r.now.total - r.before) / r.before : null;
   const date = (day: string) => format.dateTime(new Date(`${day}T00:00:00Z`), { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
-  const downloads = r.downloads?.reduce((n, d) => n + d.mac + d.windows + d.linux, 0) ?? null;
+  const downloads = r.downloads && allDownloads(r.downloads);
   const devices = r.devices.reduce((n, d) => n + d.devices, 0);
   const ngtr = r.ngtr?.reduce((n, v) => n + v.downloads, 0) ?? null;
 
@@ -46,7 +46,7 @@ export function Installs() {
         <dl className="mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-3">
           {[
             { label: t("inUseShort", { range }), value: format.number(r.now.total), hint: t("inUseHint") },
-            { label: t("downloadsShort"), value: downloads === null ? "-" : format.number(downloads), hint: t("downloadsShortHint") },
+            { label: t("downloadsShort"), value: downloads === null ? "-" : format.number(downloads.total), hint: t("downloadsShortHint") },
             { label: t("devicesShort"), value: format.number(devices), hint: t("devicesShortHint") },
           ].map((f) => (
             <div key={f.label} className="flex flex-col-reverse justify-end">
@@ -114,10 +114,18 @@ export function Installs() {
       </Block>
 
       <Block title={t("downloads")} hint={t("downloadsHint")}>
-        {r.downloads === null ? (
+        {!r.downloads || !downloads ? (
           <p className="text-sm text-muted">{t("downloadsFailed")}</p>
         ) : (
           <Table head={[t("release"), t("mac"), t("windows"), t("linux"), t("total")]}>
+            <tr className="font-medium">
+              <td className="py-2.5 pr-3">{t("allVersions")}</td>
+              {[downloads.mac, downloads.windows, downloads.linux, downloads.total].map((n, i) => (
+                <td key={i} className="py-2.5 pr-3 tabular-nums">
+                  {format.number(n)}
+                </td>
+              ))}
+            </tr>
             {r.downloads.map((d) => (
               <tr key={d.version}>
                 <td className="py-2.5 pr-3">

@@ -150,7 +150,13 @@
     "activeDay": "activas en 24 horas",
     "activeWeek": "activas en 7 días",
     "activeMonth": "activas en 30 días",
-    "seeInstalls": "Ver Instalaciones de la app"
+    "seeInstalls": "Ver Instalaciones de la app",
+    "downloads": "Los archivos se descargaron {total, number} veces de GitHub (Mac {mac, number}, Windows {windows, number}, Linux {linux, number}), con bots, descargas repetidas y actualizaciones.",
+    "downloadsFailed": "No se pudo conectar con GitHub. Vuelve a intentarlo en unos minutos.",
+    "installs": "Personas que instalaron la app de escritorio, desde el principio",
+    "installsHint": "{since, select, none {Nadie la ha abierto todavía.} other {Cada copia cuenta una vez, la primera vez que se abre, desde el {since}.}} No incluye bots, descargas repetidas ni actualizaciones. Quien tiene dos ordenadores cuenta dos veces, y no se cuentan las copias sin conexión, anteriores a la 0.2.0 o con las estadísticas de uso desactivadas.",
+    "installsMore": "Ver Instalaciones de la app",
+    "installsOf": "{id, select, total {en total} mac {Mac} windows {Windows} other {Linux}}"
   },
   "reports": {
     "peopleReportSharedChats": "Aquí la gente denuncia chats y mensajes compartidos. Solo ves lo que se denunció (con un poco del chat anterior), no el resto del chat. No hay filtros automáticos: todas las decisiones son tuyas.",
@@ -541,7 +547,7 @@
     "devicesHint": "Dispositivos con sesión iniciada en una cuenta y usados en los últimos 30 días. Aquí aparecen todas las versiones, incluidas las demasiado antiguas para informar arriba.",
     "device": "{app, select, ngtr {ngtr} other {App de escritorio}} {version}",
     "downloads": "Descargas por versión",
-    "downloadsHint": "Cuántas veces se descargó de GitHub el instalador de cada versión. Una descarga no es una instalación: GitHub también cuenta bots, espejos y a la misma persona descargando dos veces.",
+    "downloadsHint": "Cuántas veces se descargó de GitHub el instalador de cada versión. Una descarga no es una instalación: GitHub también cuenta bots, espejos y a la misma persona descargando dos veces. En Windows y Linux, las actualizaciones de la app descargan los mismos archivos desde la 0.7.0, así que también cuentan.",
     "downloadsFailed": "No se pudo conectar con GitHub. Vuelve a intentarlo en unos minutos.",
     "release": "Versión",
     "mac": "Mac",
@@ -556,12 +562,13 @@
     "inUseShort": "Copias en uso {range, select, today {hoy} 7d {en los últimos 7 días} other {en los últimos 30 días}}",
     "inUseHint": "El recuento más bajo: solo copias en la 0.2.0 o posteriores, con conexión y con las estadísticas de uso activadas.",
     "downloadsShort": "Descargas del instalador, desde el principio",
-    "downloadsShortHint": "El recuento más alto: incluye bots, espejos y personas que descargan dos veces.",
+    "downloadsShortHint": "El recuento más alto: incluye bots, espejos, personas que descargan dos veces y, en Windows y Linux, las actualizaciones de la propia app.",
     "devicesShort": "Dispositivos con sesión iniciada",
     "devicesShortHint": "Apps de escritorio y ngtr con sesión iniciada en una cuenta en los últimos 30 días.",
     "inUseTitle": "Copias en uso",
     "installedHint": "Abiertas por primera vez",
     "updatedHint": "Pasaron a una versión más nueva",
-    "ngtrTotal": "{count, plural, one {ngtr desde npm: # descarga en los últimos 7 días} other {ngtr desde npm: # descargas en los últimos 7 días}}"
+    "ngtrTotal": "{count, plural, one {ngtr desde npm: # descarga en los últimos 7 días} other {ngtr desde npm: # descargas en los últimos 7 días}}",
+    "allVersions": "Todas las versiones"
   }
 }

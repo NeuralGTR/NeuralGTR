@@ -1,7 +1,7 @@
 /**
  * NeuralGTR's own use of models that speak, transcribe or decide (docs/product/local-models.md#speech-transcription-and-decisions):
  * requests to the gateway, which loads the model first, with what the page sent checked here and the answers given back
- * as plain values. Without Electron, like local-core.ts.
+ * as plain values. Needs nothing of the app, like local-core.ts.
  */
 
 import type { Decision } from "@/lib/models/local-jobs";

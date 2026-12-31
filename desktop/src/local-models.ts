@@ -48,7 +48,7 @@ const broadcast = () => send("local-models:changed");
  */
 export function llamaServer(): string | null {
   const exe = process.platform === "win32" ? "llama-server.exe" : "llama-server";
-  // From source this file runs as dist/main.js, so build/ is beside dist/.
+  // From source this file runs as dist/app-host.js, so build/ is beside dist/.
   return findLlamaServer(app.isPackaged ? path.join(process.resourcesPath, "llama", exe) : path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "build", "llama", process.arch, exe));
 }
 
@@ -72,8 +72,6 @@ async function askTooBig({ name, size, fit }: { name: string; size: number; fit:
   const { response } = asking ? await dialog.showMessageBox(asking, opts) : await dialog.showMessageBox(opts);
   return response === 0;
 }
-
-/** The Electron app's data folder, for the native app. */
 
 const core = createLocalCore({
   dataDir: () => app.getPath("userData"),

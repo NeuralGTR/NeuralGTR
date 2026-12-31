@@ -2,7 +2,7 @@
  * The optional CUDA and ROCm engines (docs/product/local-models.md#faster-gpu-engines): what this computer has, the
  * download of the archives pinned in llama-server.json (each checked against its SHA-256), the check that the engine
  * sees the GPU (`--list-devices`), which engine runs models, and the fallback to the bundled one when it fails to start.
- * The rules are in local-engines-rules.ts. Used by local-core.ts, so by the app and `ngtr models` alike; no Electron.
+ * The rules are in local-engines-rules.ts. Used by local-core.ts, so by the app and `ngtr models` alike.
  */
 
 import { createHash } from "node:crypto";

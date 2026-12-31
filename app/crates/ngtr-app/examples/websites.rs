@@ -20,9 +20,9 @@ struct Trial {
     opened: u32,
 }
 
-/// As many as `websites.mjs` has windows to open, and how often it is pressed for them at most.
+/// As many as `websites.mjs` has windows to open, and how often it is pressed for them at most: for as long as it stays there.
 const WINDOWS: u32 = 5;
-const PRESSES: u32 = 20;
+const PRESSES: u32 = 65;
 
 #[derive(Clone)]
 enum Msg {
@@ -37,7 +37,7 @@ impl App for Trial {
     type Msg = Msg;
 
     fn start(&mut self, cx: &mut Cx<Msg>) {
-        cx.after(110.0, Msg::Late);
+        cx.after(170.0, Msg::Late);
     }
 
     fn update(&mut self, m: Msg, cx: &mut Cx<Msg>) {

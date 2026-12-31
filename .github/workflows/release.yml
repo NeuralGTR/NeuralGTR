@@ -180,7 +180,7 @@ jobs:
           rustup target add "$(uname -m)-unknown-linux-gnu"
           sudo apt-get update && sudo apt-get install -y rpm squashfs-tools patchelf libatomic1 libgomp1 libwebkit2gtk-4.1-dev libasound2-dev xvfb mesa-vulkan-drivers libxkbcommon-x11-0
       # Release builds only (a version tag). The Mac apps must be signed with the Developer ID every earlier version
-      # was signed with, or Squirrel.Mac refuses the update, so a tag without the signing secrets fails here.
+      # was signed with, or an installed copy refuses the update, so a tag without the signing secrets fails here.
       - name: Mac signing and notarization
         if: runner.os == 'macOS'
         env:

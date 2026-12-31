@@ -703,9 +703,9 @@ Every package carries llama.cpp's `llama-server` and the libraries it loads in `
 `desktop/src/local-models.ts`), so local models run with nothing else installed. It is llama.cpp's own release build
 (MIT, its `LICENSE` beside it), pinned in `desktop/llama-server.json`: a stable release (`release`), its build tag, and
 for each system and processor one archive with its SHA-256. `desktop/scripts/fetch-llama.mjs` (`npm run llama`, and
-every `make*` script) downloads each archive from llama.cpp's GitHub release, refuses one whose SHA-256 differs, keeps
+`app/packaging/stage.mjs` for every package) downloads each archive from llama.cpp's GitHub release, refuses one whose SHA-256 differs, keeps
 only `llama-server`, `llama-quantize` ([Importing Safetensors weights](#importing-safetensors-weights)), their libraries
-and the licenses, and on this computer's processor starts both so a missing library shows at build time. `forge.config.js` copies the folder into each package; a package without it is not
+and the licenses, and on this computer's processor starts both so a missing library shows at build time. `stage.mjs` copies the folder into each package; a package without it is not
 made.
 
 | System | Build | GPU |

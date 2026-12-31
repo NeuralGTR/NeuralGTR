@@ -212,6 +212,18 @@ fn leave_within(folder: &Path, tries: u32) {
         remove_all_but_open(folder);
         std::thread::sleep(Duration::from_millis(100));
     }
+    fn left(at: &Path, all: &mut Vec<String>) {
+        for one in std::fs::read_dir(at).into_iter().flatten().flatten() {
+            if one.path().is_dir() {
+                left(&one.path(), all)
+            } else {
+                all.push(one.file_name().to_string_lossy().into())
+            }
+        }
+    }
+    let mut all = Vec::new();
+    left(folder, &mut all);
+    eprintln!("LEFT {all:?}");
 }
 
 /// `remove_dir_all` ends at the first file that it can't remove, and leaves the others too.
@@ -485,16 +497,19 @@ pub fn run(sandbox: *mut u8) -> u8 {
         quit(&proxy, &its);
     });
     run_message_loop();
+    let from = std::time::Instant::now();
     ends_with("Chromium");
     hold::over();
     // What was stored in the last second.
     extensions::tell();
     shutdown();
     engine::leave_none();
+    eprintln!("SHUTDOWN {} ms", from.elapsed().as_millis());
     ends_with("the app to read");
     OUT.end();
     let _ = writer.join();
     ends_with("its folder");
     leave(&folder);
+    eprintln!("ALL {} ms", from.elapsed().as_millis());
     0
 }

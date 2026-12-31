@@ -1,5 +1,5 @@
 {
-  "$comment": "The Chromium the built-in browser runs on, checked against its SHA-256 (docs/product/desktop-core.md#the-browser-engine): the CEF project's own build, or ours of the same sources, which has H.264 and AAC, where there is one. `from` is where a system's file is, and `h264` says whether it plays H.264 and AAC, to which the tests hold it. The version has to be the one the cef crate in Cargo.toml is made for. Bump the version and the crate with the weekly update check.",
+  "$comment": "The Chromium the built-in browser runs on, checked against its SHA-256 (docs/product/desktop-core.md#the-browser-engine): the CEF project's own build, or ours of the same sources, which has H.264 and AAC, where there is one. `from` is where a system's file is, and `h264` says whether it plays H.264 and AAC, to which the tests hold it. The version is the one the cef crate in Cargo.toml is made for, or a newer one, with `crate`. Bump the version and the crate with the weekly update check.",
   "release": "160.1.0+g2ac1e63+chromium-160.0.8195.19",
   "beta": true,
   "archives": {
@@ -9,5 +9,18 @@
     "linux-x64": { "from": "https://github.com/NeuralGTR/cef-builds/releases/download/160.1.0%2Bg2ac1e63%2Bchromium-160.0.8195.19/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_linux64_minimal.tar.bz2", "sha256": "fe74d777bd53c72a35e7c51fa4c0d80a2f74713123259489898c6536ae4e3163", "h264": true },
     "win32-arm64": { "from": "https://github.com/NeuralGTR/cef-builds/releases/download/160.1.0%2Bg2ac1e63%2Bchromium-160.0.8195.19/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_windowsarm64_minimal.tar.bz2", "sha256": "4e9f3a43c9538b5875443b5b16e08a409fdbc6922ee1604a8c8604763c49695e", "h264": true },
     "win32-x64": { "from": "https://github.com/NeuralGTR/cef-builds/releases/download/160.1.0%2Bg2ac1e63%2Bchromium-160.0.8195.19/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_windows64_minimal.tar.bz2", "sha256": "e1dd50d805688bc23a7892635e08bb333534be75014be724419f445623a192ba", "h264": true }
+  },
+  "crate": {
+    "$comment": "The cef crate in Cargo.toml is made for this older one and builds with its headers and libraries. It goes once the crate is made for the version above.",
+    "release": "158.0.7+g8900448+chromium-158.0.8127.108",
+    "from": "https://cef-builds.spotifycdn.com/",
+    "archives": {
+      "darwin-arm64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosarm64_minimal.tar.bz2", "sha256": "45a375d112040bd5b1aa38df1dedb6152b5bc44fd5cf5ee5fca85a3050aa7647" },
+      "darwin-x64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosx64_minimal.tar.bz2", "sha256": "6f1e4bd48023e639dbdca3fa16beaffcefe2903fdace7cb45a1e5a0a7295acd8" },
+      "linux-arm64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_linuxarm64_minimal.tar.bz2", "sha256": "db98ffce22dc76d5cadc4a5ca3df0b861a17515d597d05112c7966511352e405" },
+      "linux-x64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_linux64_minimal.tar.bz2", "sha256": "c3000d1c405d083ecc8607908a1c211a1ea069c208a129de32d1fdf462381085" },
+      "win32-arm64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_windowsarm64_minimal.tar.bz2", "sha256": "ef8965a84d83c93cd8199dfab6e74f53e461695b4f5ec255dc02c99846988bbf" },
+      "win32-x64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_windows64_minimal.tar.bz2", "sha256": "023833365c59078555fc083642083dfdd047213bc91f2fbf54074089bfc3e9af" }
+    }
   }
 }

@@ -31,7 +31,8 @@ export function useAccountFeatures(info: SessionInfo | null, refresh: () => Prom
   const [error, setError] = useState<string | null>(null);
   const app = desktop.account;
   const signedIn = app ? app.status === "signed-in" : !!info?.user;
-  const features: AccountFeatures | undefined = !signedIn ? undefined : app ? app.features : info?.features;
+  // The app's can be chosen before signing in, in its setup.
+  const features: AccountFeatures | undefined = app ? app.features : signedIn ? info?.features : undefined;
   const server = app?.server ?? (typeof window === "undefined" ? "" : window.location.origin);
   const { setFeature } = desktop;
   const set = useCallback(

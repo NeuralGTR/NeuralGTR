@@ -1,6 +1,6 @@
 /**
  * Pure rules for Code sessions on a cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer), kept
- * free of Electron so they can be tested as tables; src/code/cloud.ts is their driver.
+ * free of the system's parts so they can be tested as tables; src/code/cloud.ts is their driver.
  */
 
 import { isSessionId } from "@/lib/cloud/cloud-sessions";

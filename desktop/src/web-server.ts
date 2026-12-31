@@ -2,8 +2,8 @@
  * The bundled web app (the Next.js standalone server from web/): started in a child process on a random loopback port
  * with this launch's secret, and the app's requests to it. Every request from the app's window goes through `answer`,
  * which adds the secret (`NEURALGTR_SURFACE=desktop` refuses anything without it), or sends an account request to the
- * service the user is signed in to (src/account.ts). Used by the Electron app (src/main.ts) and the native app's host
- * (src/app-host/main.ts).
+ * service the user is signed in to (src/account.ts). Used by the app's
+ * host (src/app-host/main.ts).
  */
 
 import { randomBytes } from "node:crypto";

@@ -1,7 +1,6 @@
 /**
- * Web pages in the native app (docs/product/desktop-core.md#the-built-in-browser). The built-in browser is the main
- * process's own (src/code/browser.ts, browser-profile.ts), and this stands where Electron's WebContentsView and Session
- * stood: the app has the system's web view, is told what to do with it (`app:web`) and says what happened
+ * Web pages in the native app (docs/product/desktop-core.md#the-built-in-browser). The built-in browser is
+ * src/code/browser.ts and browser-profile.ts, and this gives them a page and a session: the app has the system's web view, is told what to do with it (`app:web`) and says what happened
  * (`app:web-said`).
  *
  * - The app judges where a page goes by itself, as it can't wait for an answer (browser.rs, websites.rs), and websites
@@ -154,7 +153,7 @@ interface Wait {
   fail: (e: Error) => void;
 }
 
-/** What a page says of itself. The first of each is what Electron's had, whose shape `code/browser.ts` was written for. */
+/** What a page says of itself, in the shape `code/browser.ts` listens for. */
 interface PageEvents {
   "audio-state-changed": [];
   "before-input-event": [{ preventDefault: () => void }, PageKey];
@@ -430,7 +429,7 @@ export class WebContents extends EventEmitter<PageEvents> {
         );
       }
       case "sign-in": {
-        // As Electron does it: nobody who takes it on is a no, and so is an answer without both.
+        // Nobody who takes it on is a no, and so is an answer without both.
         const n = number(e.n);
         const answer = (name?: string, password?: string) => this.tell({ do: "sign-in", n, given: name === undefined || password === undefined ? null : { name, password } });
         let taken = false;

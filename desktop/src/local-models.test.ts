@@ -1,7 +1,7 @@
 /**
  * local-models.ts's IPC handlers, through the raw message the page sends and the real sender check (desktop/AGENTS.md#tests):
  * Hugging Face search, file lists and downloads, with `fetch` answering as Hugging Face does and `userData` in a
- * temporary folder. Only Electron is stood in for.
+ * temporary folder. Only the system is stood in for (app-host/system.ts).
  */
 
 import { createHash } from "node:crypto";

@@ -205,9 +205,9 @@ impl Desk {
         look.settings(env)
             .draw()
             .into_iter()
-            .chain(signing)
             .chain(look.handoff_dialog(size))
             .chain(look.welcome(size))
+            .chain(signing)
             .chain(self.side_panel(env))
             .collect()
     }

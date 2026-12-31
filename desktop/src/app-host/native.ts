@@ -4,7 +4,7 @@
  * question goes out as `{ t: "ask", id, what, arg }` and comes back as `{ t: "answer", id, ok, value | error }`.
  *
  * An answer is checked here, once. One that is missing or makes no sense is an error, and whoever asked takes that as
- * a no (electron.ts).
+ * a no (system.ts).
  */
 
 export interface MessageQuestion {

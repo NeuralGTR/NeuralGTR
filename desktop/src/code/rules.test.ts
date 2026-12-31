@@ -381,7 +381,7 @@ describe("calls from a paired device with full access", () => {
     ["code:mcp-place", { name: "github", place: "account-signin" }, false],
     ["computer:tool", { name: "run_command" }, false],
     ["code:abort", { callId: "x" }, false],
-    ["account:sign-out", {}, false],
+    ["account:set-feature", { feature: "sync", on: true }, false],
   ])("%s %j -> %s", (channel, arg, want) => {
     expect(remoteCallAllowed(channel, arg)).toBe(want);
   });

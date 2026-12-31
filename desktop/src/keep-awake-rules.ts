@@ -16,7 +16,7 @@ export function awakeModeFrom(json: unknown): AwakeMode {
 }
 
 /**
- * What Electron's powerSaveBlocker should hold: nothing, the system awake (the screen may still turn off), or the
+ * What the powerSaveBlocker (app-host/system.ts) should hold: nothing, the system awake (the screen may still turn off), or the
  * screen on too. Closing a laptop's lid still puts it to sleep; no app can stop that.
  */
 export function blockerFor(mode: AwakeMode, working: boolean): "prevent-app-suspension" | "prevent-display-sleep" | null {

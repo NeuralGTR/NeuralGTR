@@ -1427,6 +1427,13 @@ describe("chats without a page", () => {
     await expect(w.command({ type: "computers.join", account: "gone" })).rejects.toThrow("didn’t let");
   });
 
+  it("shows what the account may keep before anyone signs in", async () => {
+    const features = { providers: true, sync: false, schedules: true, sharing: true };
+    listeners.get("account:changed")!({ status: "signed-out", server: "https://example.test", error: null, features });
+    await until(() => w.state().account.off.length > 0);
+    expect(w.state().account).toMatchObject({ status: "signed-out", off: ["sync"] });
+  });
+
   it("starts again when the app signs in", async () => {
     listeners.get("account:changed")!({ status: "waiting", server: "https://example.test" });
     await until(() => w.state().account.status === "waiting");

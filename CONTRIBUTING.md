@@ -70,7 +70,8 @@ cd web && npm install
 | `neuralgtr/` | The Python package: `modeling/`, `training/`, `synthetic/`, `evals/`, `serving/`, plus `config.py` and `cli.py` |
 | `tests/` | pytest suite, one folder per Python subpackage |
 | `web/` | The Next.js app: routes in `src/app/`, UI in `src/components/<feature>/`, logic in `src/hooks/` and `src/lib/` |
-| `desktop/` | NeuralGTR Desktop (Electron) |
+| `app/` | NeuralGTR Desktop: its window and the installed program, in Rust |
+| `desktop/` | What runs behind that window, in TypeScript, and `ngtr` |
 | `configs/` | One YAML per model size; all hyperparameters live in config |
 | `scripts/`, `deploy/` | Training, serving and hosting scripts |
 | `docs/` | Documentation by topic; start at [docs/README.md](docs/README.md) |
@@ -89,6 +90,10 @@ cd web && npm run lint && npm test && npm run build
 
 ```bash
 cd desktop && npm run lint && npm test
+```
+
+```bash
+cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 ```
 
 And make sure that:
