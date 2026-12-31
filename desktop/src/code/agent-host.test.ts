@@ -198,23 +198,6 @@ describe("Local Anywhere in the main process", () => {
   });
 });
 
-describe("the names of the keys typed for this device", () => {
-  const providers = encodeDeviceConnections(["Mistral", "https://user:sk-in-address@models.test/v1?key=sk-in-query"].map((label) => normalizeConnection({ kind: "custom", label, baseUrl: "https://models.test/v1", key: "sk-typed-0123456789" })));
-
-  it.each([[true], [false]])("come from what the window said, with a keychain (%s) or without, and hold no key", async (keychain) => {
-    e.keychain = keychain;
-    const call = await launch();
-    const { deviceKeyNames } = await import("./agent-host");
-    expect(deviceKeyNames()).toEqual({ providers: [], search: false });
-    await call("agent:providers", { value: providers, search: "typed" });
-    expect(deviceKeyNames()).toEqual({ providers: ["Mistral", "models.test"], search: true });
-    if (!keychain) return;
-    await vi.waitFor(() => readFileSync(path.join(e.userData, "code-providers.bin")));
-    await launch();
-    expect((await import("./agent-host")).deviceKeyNames()).toEqual({ providers: ["Mistral", "models.test"], search: true });
-  });
-});
-
 describe("the native app's host and the keys it holds", () => {
   const KEY = "sk-typed-0123456789";
   const providers = encodeDeviceConnections([normalizeConnection({ kind: "custom", label: "Mine", baseUrl: "https://models.test/v1", key: KEY })]);
@@ -239,6 +222,9 @@ describe("the native app's host and the keys it holds", () => {
     said.mockRestore();
     const file = path.join(e.userData, "code-providers.bin");
     expect(existsSync(file)).toBe(sealed);
+    // The app's next start has them again, when they were sealed.
+    const again = await launch();
+    expect((await again("agent:providers-get")).value).toMatchObject({ providers: sealed ? providers : null });
     // Another question's answer goes through as it is.
     expect(await heldKeys("code:projects", true)).toBe(true);
   });

@@ -18,7 +18,6 @@ import { keychainAvailable, readSealed, writeSealed } from "../keychain.js";
 
 import { attentionWatcher } from "@/lib/agent/attention";
 import type { RunView } from "@/lib/agent/protocol";
-import { decodeDeviceConnections } from "@/lib/models/providers";
 import { LISTED_BEAT_MS } from "@/lib/pairing/computers";
 import {
   ACCESS_LEVELS as ACCESS,
@@ -88,11 +87,6 @@ async function loadDeviceKeys(): Promise<DeviceKeys> {
 
 /** The window's This-device keys: the kept ones at launch, then what the window says. */
 let keys: DeviceKeys = deviceKeysFrom(null);
-
-/** Which keys typed for this device there are, by their providers' names: never a key, nor an address, which may have one in it. */
-export function deviceKeyNames(): { providers: string[]; search: boolean } {
-  return { providers: decodeDeviceConnections(keys.providers).map((c) => (URL.canParse(c.label) ? new URL(c.label).host : c.label)), search: !!keys.search };
-}
 
 /** Why the keychain doesn't have the newest keys, null when it has them. The native app's host asks (src/app-host/held-keys.ts). */
 let unsealed: Promise<string | null> = Promise.resolve(null);
