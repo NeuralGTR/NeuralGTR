@@ -48,6 +48,8 @@ export async function inPlace(channel: string, arg: unknown): Promise<unknown> {
   if (!there) return invoke(channel, arg);
   if (channel === "agent:snapshot") return view(there);
   if (channel === "agent:command") return there({ t: "command", cmd: arg as HostCommand });
+  // Which folders are open there is the connection's to keep: a paired device may not change it, so it is no REMOTE_CALLS.
+  if (channel === "code:remove-project") return invoke("elsewhere:close-folder", arg);
   if (REMOTE_CALLS.has(channel) && (named(arg) || !OWN_TOO.has(channel))) return there({ t: "call", channel, arg });
   if (named(arg) || HERE_ONLY.has(channel)) throw new Error("That only works for projects on this computer.");
   return invoke(channel, arg);

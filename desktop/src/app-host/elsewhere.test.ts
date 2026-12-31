@@ -47,7 +47,7 @@ async function up() {
   await settled();
 }
 
-const channels = ["code:projects", "code:custom", "code:reveal", "code:terminal-open", "code:new-scratch", "code:plugins", "agent:snapshot", "agent:command", "elsewhere:look", "elsewhere:close"];
+const channels = ["code:projects", "code:custom", "code:reveal", "code:terminal-open", "code:new-scratch", "code:plugins", "agent:snapshot", "agent:command", "elsewhere:look", "elsewhere:close", "elsewhere:close-folder", "code:remove-project"];
 beforeEach(async () => {
   far = null;
   here = [];
@@ -106,6 +106,16 @@ describe("Code on another computer", () => {
     expect(asked).toEqual([["code:custom", { project: "p" }]]);
     expect(await call("code:custom", {})).toBe("here code:custom");
     expect(await call("code:plugins", {})).toBe("here code:plugins");
+  });
+
+  it("removes a project there by closing its folder there, and leaves this computer's projects alone", async () => {
+    await call("code:remove-project", { project: "p" });
+    expect(here).toEqual([["code:remove-project", { project: "p" }]]);
+    await call("elsewhere:connect", { target: devbox });
+    await up();
+    here = [];
+    await call("code:remove-project", { project: "p" });
+    expect(here).toEqual([["elsewhere:close-folder", { project: "p" }]]);
   });
 
   it("fails what waits when the connection drops, and reads all of it again after", async () => {
