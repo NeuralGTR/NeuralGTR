@@ -1,7 +1,7 @@
 //! How Settings look: `web/src/components/chat/settings-page.tsx` and the files of its sections, with their sizes.
 
 use everglass::Color;
-use everglass::kurbo::{Affine, Circle, Rect};
+use everglass::kurbo::{Affine, Circle, Rect, Size};
 use everglass::prelude::*;
 use ngtr_chat::{AccountStatus, ChatCommand, ChatState, Kept, Memory};
 use serde_json::{Value, json};
@@ -253,7 +253,15 @@ pub(crate) struct Page<'a> {
     /// The window's.
     pub size: (f64, f64),
     /// What the window's own buttons cover at the start and the end of its top edge.
-    pub edges: (f32, f32),
+    pub edges: (Size, Size),
+}
+
+/// What is left free around the card, and how large it gets.
+const FREE: f32 = 32.0;
+const MOST_HIGH: f32 = 736.0;
+
+fn card_wide(window: f32) -> f32 {
+    (window - 2.0 * FREE).min(1024.0)
 }
 
 impl Page<'_> {
@@ -296,10 +304,12 @@ impl Page<'_> {
                 .child(self.main(section))
         };
         let (wide, high) = (self.size.0 as f32, self.size.1 as f32);
+        // Below the window's own buttons where it would reach under them, and in the middle of the window otherwise.
+        let under = if self.narrow { 0.0 } else { self.under(wide, high) };
         let (wide, high) = if self.narrow {
             (wide, high)
         } else {
-            ((wide - 64.0).min(1024.0), (high - 64.0).min(736.0))
+            (card_wide(wide), (high - under.max(FREE) - FREE).min(MOST_HIGH))
         };
         let card = row()
             .key("settings")
@@ -319,6 +329,7 @@ impl Page<'_> {
                 .layer()
                 .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .center()
+                .when(under > 0.0, |r| r.pt(under).pb(FREE))
                 .fill(Color::BLACK.with_alpha(0.4))
                 .glass(style::BEHIND)
                 .child(card)
@@ -332,6 +343,15 @@ impl Page<'_> {
                 .maybe(self.pair_dialog())
                 .maybe(self.plan_welcome()),
         )
+    }
+
+    /// How much to leave free above the card for the window's buttons: nothing where it doesn't reach them.
+    fn under(&self, wide: f32, high: f32) -> f32 {
+        let (side, top) = ((wide - card_wide(wide)) / 2.0, ((high - MOST_HIGH) / 2.0).max(FREE));
+        [self.edges.0, self.edges.1]
+            .into_iter()
+            .filter(|b| side < b.width as f32 && top < b.height as f32)
+            .fold(0.0, |most, b| most.max(b.height as f32))
     }
 
     /// A phone's top bar: the way back and what this is.
@@ -350,7 +370,7 @@ impl Page<'_> {
             .px(12.0)
             .gap(8.0)
             .moves_window()
-            .maybe(room(self.edges.0))
+            .maybe(room(self.edges.0.width as f32))
             .child(
                 back.key("close-settings")
                     .tooltip(self.word("settings.page.backToChatEsc"))
@@ -365,7 +385,7 @@ impl Page<'_> {
                     .grow()
                     .role(Role::Heading),
             )
-            .maybe(room(self.edges.1))
+            .maybe(room(self.edges.1.width as f32))
     }
 
     fn tabs(&self, on: Section) -> El<Msg> {

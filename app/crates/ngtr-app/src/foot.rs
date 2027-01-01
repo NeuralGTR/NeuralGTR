@@ -26,8 +26,8 @@ const SIDE: f32 = 380.0;
 const READING: f32 = 760.0;
 const TALK: f32 = 700.0;
 
-/// The settings get a row of their own in a field narrower than this (`@max-lg`).
-const NARROW: f32 = 512.0;
+/// Under a field narrower than this the settings have a line of their own, where its row has no room for them.
+const NARROW: f32 = 640.0;
 
 impl Desk {
     /// How wide the transcript's column is, and the message field under it.
@@ -75,7 +75,7 @@ impl Desk {
                 .maybe(self.cloud_banner(t))
                 .maybe(self.switch_note(t))
                 .child(self.with_menu(t, self.field(t, field / env.text_scale), phone))
-                .child(self.under(t)),
+                .child(self.under(t, field / env.text_scale < NARROW)),
         )
     }
 
@@ -137,9 +137,10 @@ impl Desk {
         let said = self.open.clone().map(crate::dictation::Field::Session);
         let row = row().gap(4.0);
         let row = if narrow {
-            row.child(attach)
+            // Its hint takes two lines there, which would touch the buttons.
+            row.margin(4.0, 0.0, 0.0, 0.0).child(attach)
         } else {
-            row.child(attach).children(self.settings(t, false))
+            row.child(attach).children(self.settings(t))
         };
         let row = row
             .child(spacer())
@@ -165,19 +166,11 @@ impl Desk {
                 said.as_ref()
                     .and_then(|f| self.chats.dictation.line(t, w, f, self.chats.state.as_ref(), &self.chats.gets)),
             )
-            .when(narrow, |c| {
-                c.child(
-                    everglass::prelude::row()
-                        .gap(4.0)
-                        .margin(0.0, 0.0, 4.0, 0.0)
-                        .children(self.settings(t, true)),
-                )
-            })
             .child(row)
     }
 
     /// How the session works: what it may do without asking, and how hard its model thinks.
-    fn settings(&self, t: &Theme, narrow: bool) -> Vec<El<Msg>> {
+    fn settings(&self, t: &Theme) -> Vec<El<Msg>> {
         let w = &self.words;
         let mode = self.session().map_or(Mode::Ask, |s| s.mode.clone());
         let on = MODES.iter().position(|m| m.0 == mode).unwrap_or(MODES.len());
@@ -211,7 +204,7 @@ impl Desk {
             .key("variant")
             .min_w(64.0)
             .tooltip(hint);
-        [Some(mode), self.where_it_runs(t, narrow), self.agents_menu(t), Some(variant)]
+        [Some(mode), self.where_it_runs(t), self.agents_menu(t), Some(variant)]
             .into_iter()
             .flatten()
             .collect()
@@ -296,8 +289,8 @@ impl Desk {
         all
     }
 
-    /// Where a task's messages go, or what keeps one from going.
-    fn under(&self, t: &Theme) -> El<Msg> {
+    /// Under the field: its settings where it is narrow, and where a task's messages go, or what keeps one from going.
+    fn under(&self, t: &Theme, narrow: bool) -> El<Msg> {
         let w = &self.words;
         let line = |s: String| text(s).font_size(12.0).line_height(4.0 / 3.0).color(t.muted).text_center();
         let line = if let Some(wrong) = &self.attached.trouble {
@@ -307,7 +300,13 @@ impl Desk {
         } else {
             line(self.destination())
         };
-        col().align(Align::Stretch).px(8.0).child(line.key("where"))
+        let settings = narrow.then(|| row().key("settings").justify(Justify::Center).children(self.settings(t)));
+        col()
+            .align(Align::Stretch)
+            .px(8.0)
+            .gap(2.0)
+            .maybe(settings)
+            .child(line.key("where"))
     }
 
     /// Where the task and the code it reads go.

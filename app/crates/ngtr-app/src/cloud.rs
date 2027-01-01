@@ -284,7 +284,7 @@ impl Desk {
     }
 
     /// Where the session runs: a choice until its first message, and a label with the reason after that.
-    pub(crate) fn where_it_runs(&self, t: &Theme, narrow: bool) -> Option<El<Msg>> {
+    pub(crate) fn where_it_runs(&self, t: &Theme) -> Option<El<Msg>> {
         // Another computer has no cloud computers of its own, and nothing there runs on this one.
         if self.away() {
             return None;
@@ -312,7 +312,7 @@ impl Desk {
             row()
                 .key("where-it-runs")
                 .fixed()
-                .h(if narrow { 44.0 } else { 36.0 })
+                .h(36.0)
                 .gap(6.0)
                 .px(8.0)
                 .radius(ROUND)

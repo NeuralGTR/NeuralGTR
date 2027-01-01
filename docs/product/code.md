@@ -454,8 +454,9 @@ with it on **Overview**. Tabs:
 | **Skills** | Every skill (this project's, yours, built in, and those of connected [MCP servers](#skills-from-mcp-servers), each naming its server) with an on/off switch; new, edit, delete, import and export ([Skills and slash commands](#skills-and-slash-commands)). |
 
 The tabs are icons, each named when pointed at, with the open one's name beside it, so all of them fit the panel in every
-language. The message box keeps its buttons in one row beside the panel (the model's name shortens first); on phones the
-session's settings get a row of their own above.
+language. The message box keeps its buttons in one row (the model's name shortens first). Where it is narrow, beside the
+panel or on a phone, the session's settings leave that row: in the desktop app they are in a line under the box
+(`settings` in `app/crates/ngtr-app/src/foot.rs`), in the browser app in a row of their own above the buttons.
 
 The header shows a status chip while the agent works or waits for an OK; the tabs are only in the Inspector, so the
 header stays short. In the desktop app it also has the **models running** button of the chats

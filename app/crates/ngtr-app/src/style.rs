@@ -747,7 +747,7 @@ pub fn quiet_select_of(t: &Theme, name: String, choices: Vec<(String, crate::Msg
     let head = row()
         .min_h(36.0)
         .radius(ROUND)
-        .ps(12.0)
+        .px(8.0)
         .gap(4.0)
         .fill(t.background)
         .hover_fill(hover(t))

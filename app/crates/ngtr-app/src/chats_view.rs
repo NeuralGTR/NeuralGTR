@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use everglass::kurbo::Size;
 use everglass::prelude::*;
 use everglass::{Color, Rule};
 use ngtr_chat::{
@@ -315,7 +316,7 @@ const GROUPS: [&str; 6] = [
 impl Look<'_> {
     pub(crate) fn settings(&self, env: &Env) -> Page<'_> {
         Page {
-            edges: (env.title_room.width as f32, env.title_end.width as f32),
+            edges: (env.title_room, env.title_end),
             ..self.settings_like((env.size.width, env.size.height))
         }
     }
@@ -330,7 +331,7 @@ impl Look<'_> {
             how: self.how,
             narrow: self.narrow,
             size,
-            edges: (0.0, 0.0),
+            edges: (Size::ZERO, Size::ZERO),
         }
     }
 

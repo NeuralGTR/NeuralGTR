@@ -5,7 +5,7 @@ use everglass::agent::Session;
 use everglass::{App, Env, Fonts, Rect, Role, Runtime, Size};
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::windows::{Saved, Windows};
-use ngtr_app::{Desk, Msg, chats_sample};
+use ngtr_app::{ChatAct, Desk, Msg, Section, Setting, chats_sample};
 use serde_json::Value;
 
 /// As the program opens it.
@@ -118,6 +118,39 @@ fn nothing_lies_under_the_buttons_of_a_mac() {
                 let found: Vec<_> = under.map(|n| (n.role, &n.key, &n.name, n.visible)).collect();
                 assert!(found.is_empty(), "{name} at {width}, sidebar {side}: {found:#?}");
             }
+        }
+    }
+}
+
+#[test]
+fn settings_stay_clear_of_the_windows_buttons() {
+    let (start, end) = (Size::new(92.0, 52.0), Size::new(138.0, 48.0));
+    for (system, room, end) in [("macOS", start, Size::ZERO), ("Windows and Linux", Size::ZERO, end)] {
+        for (width, height) in [(1600.0, 1000.0), (1280.0, 860.0), (1100.0, 720.0), (1024.0, 720.0), (800.0, 600.0)] {
+            let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats_sample::talk()));
+            let size = Size::new(width, height);
+            let env = Env {
+                size,
+                title_room: room,
+                title_end: end,
+                ..Env::default()
+            };
+            let mut s = Session::new(Runtime::new(windows("en", desk), env, Fonts::Bundled));
+            stage.say(Msg::Chat(ChatAct::Setting(Setting::Open(Some(Section::General)))));
+            s.wait(1.0);
+            s.settle();
+            let (card, env) = (s.find("#settings").unwrap().rect, s.app().env().clone());
+            let (room, end) = (env.title_room, env.title_end);
+            let buttons = [
+                Rect::new(0.0, 0.0, room.width, room.height),
+                Rect::new(width - end.width, 0.0, width, end.height),
+            ];
+            let over = buttons.iter().any(|b| b.intersect(card).area() > 0.0);
+            assert!(!over, "{system} at {width}x{height}: {card:?} and {buttons:?}");
+            assert!(
+                card.y1 <= height - 31.0 && card.height() > 400.0,
+                "{system} at {width}x{height}: {card:?}"
+            );
         }
     }
 }
@@ -304,4 +337,40 @@ fn figures_of_a_column_stand_under_each_other() {
     s.settle();
     let wide = |s: &mut Session, figures: &str| s.find(&format!("\"{figures}\"")).unwrap().rect.width();
     assert_eq!(wide(&mut s, "111.11"), wide(&mut s, "000.00"));
+}
+
+#[test]
+fn the_settings_of_a_session_are_in_one_line_however_narrow_it_is() {
+    for width in [375.0, 620.0, 1060.0, 1280.0, 1600.0] {
+        let (mut s, _stage) = open(None);
+        s.set(&format!("size {width}x800")).unwrap();
+        s.settle();
+        if width < 1024.0 {
+            // The panel lies over it there.
+            s.key("Escape").unwrap();
+            s.settle();
+        }
+        let [mode, place, variant, attach, send, field, note] =
+            ["#mode", "#where-it-runs", "#variant", "#attach", "#send", "#message", "#where"].map(|k| s.find(k).unwrap().rect);
+        let middle = |r: Rect| r.center().y;
+        assert!(
+            (middle(mode) - middle(place)).abs() < 0.6 && (middle(mode) - middle(variant)).abs() < 0.6,
+            "{width}: one line"
+        );
+        assert!(
+            (place.x0 - mode.x1 - (variant.x0 - place.x1)).abs() < 0.6,
+            "{width}: as far from each other"
+        );
+        assert!((middle(attach) - middle(send)).abs() < 0.6 && attach.y0 >= field.y1, "{width}");
+        let beside = (middle(mode) - middle(attach)).abs() < 0.6;
+        let under = mode.y0 > send.y1 && note.y0 >= mode.y1;
+        assert!(beside || under, "{width}: never between the words and the buttons");
+        assert_eq!(under, width < 1400.0, "{width}");
+        // How wide the words are, so none is cut off.
+        for (choice, needs) in [("#mode", 53.0), ("#variant", 45.0)] {
+            let of = s.find(choice).unwrap().id;
+            let words = s.nodes().into_iter().find(|n| n.parent == Some(of) && !n.name.is_empty()).unwrap();
+            assert!(words.rect.width() > needs, "{width}: {} has {}", words.name, words.rect.width());
+        }
+    }
 }
