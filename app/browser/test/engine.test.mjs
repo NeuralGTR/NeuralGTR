@@ -1344,6 +1344,12 @@ const plays = async (page) => {
   await e.press(page, 50, 50);
   await until("a second of it", () => e.js(page, "v.currentTime > 1"));
   await until("its tone", () => tone(page));
+  const began = Date.now();
+  for (let i = 0; i < 14; i++) {
+    const inside = await e.js(page, "(() => { const c = document.createElement('canvas'); c.width = c.height = 8; const x = c.getContext('2d'); x.drawImage(v, 0, 0, 8, 8); const q = v.getVideoPlaybackQuality(); return JSON.stringify({ t: +v.currentTime.toFixed(2), canvas: [...x.getImageData(4, 4, 1, 1).data].join(), total: q.totalVideoFrames, dropped: q.droppedVideoFrames, ready: v.readyState, seeking: v.seeking, size: v.videoWidth + 'x' + v.videoHeight, vis: document.visibilityState }); })()", String);
+    console.log("DIAG", Date.now() - began, e.color(page, 50, 50), inside);
+    await wait(i < 6 ? 150 : 600);
+  }
   await until("its green", () => {
     const [r, g, b] = (e.color(page, 50, 50) ?? "").split(",").map(Number);
     return g > 200 && r < 60 && b < 60;

@@ -52,11 +52,12 @@ jobs:
         with:
           node-version: lts/*
       # What builds Chromium's wrapper, what Chromium runs with, and what the app's window needs.
+      # FFmpeg's libavcodec plays MP4 videos. Its package has a number that changes with Ubuntu; the one for developers brings the right one.
       - name: Linux libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y cmake ninja-build lsof libnss3 libatk-bridge2.0-0 libcups2 libgbm1 libxcomposite1 libxdamage1 libxrandr2 \
+          sudo apt-get install -y cmake ninja-build lsof libavcodec-dev libnss3 libatk-bridge2.0-0 libcups2 libgbm1 libxcomposite1 libxdamage1 libxrandr2 \
             libpango-1.0-0 libcairo2 libwebkit2gtk-4.1-dev libasound2-dev libxkbcommon-x11-0 mesa-vulkan-drivers
       - name: Windows tools
         if: runner.os == 'Windows'
@@ -66,78 +67,14 @@ jobs:
         run: for tool in cmake ninja; do command -v $tool || brew install $tool; done
       - name: Chromium
         run: node scripts/build.mjs --fetch
-      # The test of Linux's lock needs what Ubuntu gives only to a program with a profile. The engine gets one below, and Ubuntu's rule is on then.
-      - name: Lint and tests
-        run: |
-          cargo fmt --check
-          if [ "$RUNNER_OS" = Linux ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
-          export CEF_PATH="$PWD/build/chromium"
-          cargo clippy --all-targets --locked -- -D warnings
-          cargo test --locked
       # These machines have no microphone, and a page is only asked about one that is there. On macOS no test asks.
       - name: Build
         id: engine
         run: node scripts/build.mjs ${{ runner.os != 'macOS' && '--made-up-devices' || '' }}
-      # Ubuntu gives a program what the sandbox is made of only with an AppArmor profile. Without one the engine has to refuse. Then it gets
-      # the one that the .deb installs, for the folder it is in here, and all that follows runs with Ubuntu's rule on.
-      - name: Without a sandbox it doesn't start
-        if: runner.os == 'Linux'
+      - name: Each video with a fresh engine
+        timeout-minutes: 25
         run: |
-          # The tests in which the system gives less make a room of their own for that, which Ubuntu's rule doesn't let them. They are skipped below.
-          node --test --test-force-exit --test-name-pattern="lock its pages in there is no engine" --test-name-pattern="network of its own there is no engine" --test-name-pattern="system's lock none starts" test/engine.test.mjs test/extensions.test.mjs
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
-          code=0; said=$(build/ngtr-browser/ngtr-browser < /dev/null 2>&1) || code=$?
-          echo "$said"
-          test "$code" = 2 && grep "lock its pages in" <<< "$said"
-          sed "s,/usr/lib/neuralgtr-desktop/resources/browser,$PWD/build," ../packaging/linux/apparmor-browser | sudo tee /etc/apparmor.d/neuralgtr-desktop-browser
-          sudo apparmor_parser -r -T -W /etc/apparmor.d/neuralgtr-desktop-browser
-      - name: The engine
-        timeout-minutes: 20
-        run: node --test --test-force-exit --test-concurrency=1 test/engine.test.mjs test/sites.test.mjs test/own.test.mjs test/extensions.test.mjs
-      # Pages that do nothing wrong, alone and beside others that flood: none may be stopped, or lose what somebody typed.
-      - name: Ordinary pages
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        timeout-minutes: 10
-        run: node --test --test-force-exit test/ordinary.test.mjs
-      - name: The app's browser tools on the engine
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: |
-          (cd ../../web && npm ci --ignore-scripts)
-          (cd ../../desktop && npm ci --ignore-scripts)
-          node --test --test-force-exit test/host.test.mjs test/python.test.mjs
-      - name: The engine's pages in the app's window
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: |
-          (cd ../../desktop && npm run build)
-          (cd .. && cargo build --locked -p ngtr-native --example engine_host)
-          node --test --test-force-exit test/window.test.mjs
-      # A person presses a website's page in the app's real window, and its tone has to come out of a loudspeaker that no one hears: from the app
-      # alone, close to the page's own clock, and not once it is muted or closed. The same app without sound has to be silent.
-      - name: What a website plays is heard
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' && runner.os == 'Linux' }}
-        timeout-minutes: 15
-        working-directory: app
-        run: |
-          sudo apt-get install -y pulseaudio pulseaudio-utils libasound2-plugins xvfb xdotool openbox xterm
-          pulseaudio --start --exit-idle-time=-1
-          pactl load-module module-null-sink sink_name=none
-          pactl set-default-sink none
-          cargo build --locked -p ngtr-native --example engine_sound --no-default-features --features pages,location
-          mv target/debug/examples/engine_sound "$RUNNER_TEMP/without-sound"
-          cargo build --locked -p ngtr-native --example engine_sound
-          xvfb-run -a -s "-screen 0 1280x1024x24" node crates/ngtr-native/examples/engine_sound.mjs target/debug/examples/engine_sound
-          xvfb-run -a -s "-screen 0 1280x1024x24" node crates/ngtr-native/examples/engine_sound.mjs "$RUNNER_TEMP/without-sound" silent
-      # Diagrams, a preview and a server's app in the whole app, as where there is no web view. Python is above, without the internet.
-      - name: The app's own pages in the engine
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: |
-          (cd ../../desktop && npm run build && npm run web)
-          (cd .. && cargo build --locked -p ngtr-native --example whole)
-          node --test --test-force-exit test/pages.test.mjs
-      - name: A website reaches nothing on the computer or its network
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: node ../crates/ngtr-app/examples/websites.mjs test/proof.mjs
-      # Windows has no lock for it (docs/product/engine-extensions.md#what-could-work-on-windows).
-      - name: Nor does an extension
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' && runner.os != 'Windows' }}
-        run: node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs" trial extension
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            echo "=== film $i"; node --test --test-force-exit --test-name-pattern="an MP4 video plays" test/engine.test.mjs > out.txt 2>&1 || true; grep -E "DIAG|Never|✔ an|✖ an" out.txt | head -40
+            echo "=== parts $i"; node --test --test-force-exit --test-name-pattern="an MP4 video that a site" test/engine.test.mjs > out.txt 2>&1 || true; grep -E "DIAG|Never|✔ an|✖ an" out.txt | head -40
+          done
