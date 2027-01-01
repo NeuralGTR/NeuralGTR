@@ -181,7 +181,10 @@ instead"). One sent during the last step keeps the turn going to answer it; one 
 turn ends (after a plan or a question, say) starts the next turn by itself. While it waits it shows as
 a dashed bubble, **Added before the next step**. Only plain text steers: attachments and `/` commands go
 with the next message. **Stop** ends the turn and drops messages it hadn't taken yet; a message sent
-after that is a new turn.
+after that is a new turn. One sent while the stopped turn is still ending waits as **Sent when this turn ends**.
+
+A message that starts a turn shows at once too, and is on disk, before the work that comes ahead of the first model call:
+the folder's checkpoint, references, `@` files and described pictures, which can take a while in a large project.
 
 To keep a message for later instead, press **Alt+Enter** (or the clock button next to **Add to the task**): it waits
 as **Sent when this turn ends** and isn't shown to the agent until the turn is over, then goes as the next message

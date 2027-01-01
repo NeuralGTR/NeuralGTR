@@ -817,6 +817,60 @@ describe("agent host", () => {
     expect(s.items.at(-1)).toMatchObject({ kind: "assistant", text: "Docs updated." });
   });
 
+  /** A host whose checkpoint of the folder takes until `taken` is called, as in a large project. */
+  function slowCheckpoint(steps: Step[]) {
+    const waiting: (() => void)[] = [];
+    const t = setup(steps, {
+      call: async <T,>(channel: string) => {
+        if (channel === "code:checkpoint") {
+          await new Promise<void>((r) => waiting.push(r));
+          return "snap" as T;
+        }
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        return (channel === "code:background-ended" ? [] : null) as T;
+      },
+    });
+    return { ...t, taken: () => waiting.shift()?.() };
+  }
+
+  it("shows and saves a message at once, while the folder's checkpoint is still being taken", async () => {
+    const t = slowCheckpoint([{ text: "Done." }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    const turn = t.host.handle({ type: "session.send", id: "s1", text: "fix the login", ctx });
+    await tick();
+    const [shown] = t.view().sessions.s1.items;
+    expect(shown).toMatchObject({ kind: "user", text: "fix the login" });
+    expect(t.view().sessions.s1.title).toBe("fix the login");
+    expect(t.saved.get("s1")?.items).toMatchObject([{ kind: "user", text: "fix the login" }]);
+    expect(t.bodies).toHaveLength(0);
+    t.taken();
+    await turn;
+    // The same message, now with its checkpoint before it: Rewind goes back to that.
+    const items = t.view().sessions.s1.items;
+    expect(items.map((it) => it.kind)).toEqual(["checkpoint", "user", "assistant"]);
+    expect(items[1].id).toBe(shown.id);
+  });
+
+  it("drops what waited when a turn is stopped, and sends what comes after Stop as the next message", async () => {
+    const t = slowCheckpoint([{ text: "Done." }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    const turn = t.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    await tick();
+    await t.host.handle({ type: "session.steer", id: "s1", text: "before the stop" });
+    await t.host.handle({ type: "session.stop", id: "s1" });
+    expect(t.view().running.s1?.queue).toEqual([]);
+    expect(await t.host.handle({ type: "session.steer", id: "s1", text: "do this instead" })).toBe(true);
+    expect(t.view().running.s1?.queue).toMatchObject([{ kind: "user", text: "do this instead", queued: true }]);
+    t.taken();
+    await vi.waitFor(() => expect(t.view().sessions.s1.items.at(-1)).toMatchObject({ kind: "user", text: "do this instead" }));
+    t.taken();
+    await turn;
+    const users = t.view().sessions.s1.items.filter((it) => it.kind === "user");
+    expect(users.map((u) => u.kind === "user" && u.text)).toEqual(["go", "do this instead"]);
+    expect(t.view().sessions.s1.items.at(-1)).toMatchObject({ kind: "assistant", text: "Done." });
+    expect(t.bodies).toHaveLength(1);
+  });
+
   it("stops a turn, denying the pending call and ending it", async () => {
     const t = setup([{ calls: [{ name: "edit_file", args: { path: "a.ts", old: "x", new: "y" } }] }]);
     await t.host.handle({ type: "session.create", session: session() });

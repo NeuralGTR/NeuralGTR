@@ -441,6 +441,8 @@ export function createHost(env: HostEnv): AgentHost {
     for (const bg of background.get(id)?.values() ?? []) bg.abort.abort();
     const r = runs.get(id);
     if (r) {
+      // What the turn hadn't taken goes with it. What is sent from here on, while the turn still ends, is the next message.
+      if (r.queue.length) setRun(id, { ...r, queue: [] });
       r.abort.abort();
       r.pending?.resolve("deny");
     }
@@ -545,13 +547,25 @@ export function createHost(env: HostEnv): AgentHost {
     const abort = new AbortController();
     // Claimed before the first await, so a second send can't start another turn.
     setRun(id, { abort, pending: null, queue: [], ctx, from: s0.items.length });
-    // On disk at once, not after the save delay: a crash from here on leaves the claim for the next start to find.
-    patch(id, { claim: { ctx, attempts: o.attempts ?? 0 } });
-    save(id);
     let left: AgentItem[] = [];
     let end: "done" | "stopped" | "failed" | "waiting" = "failed";
     // Whether this turn used the screen tools: when it ends, screen control ends with it (docs/product/code.md#screen-control).
     let usedScreen = false;
+    // In the session and on disk, with its claim, before the work below, which can take minutes in a large folder: the
+    // user sees it at once, and a turn that goes on after a crash knows what was asked. What that work finds goes before it.
+    const message: Extract<AgentItem, { kind: "user" }> = {
+      kind: "user",
+      id: newId(),
+      text,
+      at: Date.now(),
+      ...(attachments.length ? { attachments } : {}),
+      ...(command ? { command } : {}),
+      ...(o.auto ? { auto: o.auto } : {}),
+      ...(o.from ? { from: o.from } : {}),
+    };
+    const title = s0.title === "New session" ? ((command ?? text).trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
+    patch(id, { items: [...s0.items, message], title, model: ctx.model, claim: { ctx, attempts: o.attempts ?? 0 } });
+    save(id);
     try {
       const items: AgentItem[] = [...s0.items];
       // A session on a cloud computer (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): every tool that
@@ -633,19 +647,8 @@ export function createHost(env: HostEnv): AgentHost {
       }
       // Beside the message, never in it: what a server sent mustn't reach the mentions read above.
       if (o.note) items.push({ kind: "user", id: newId(), text: o.note, at: Date.now(), auto: "background" });
-      items.push({
-        kind: "user",
-        id: newId(),
-        text,
-        at: Date.now(),
-        ...(attachments.length ? { attachments } : {}),
-        ...(command ? { command } : {}),
-        ...(o.auto ? { auto: o.auto } : {}),
-        ...(o.from ? { from: o.from } : {}),
-      });
-      const title = s0.title === "New session" ? ((command ?? text).trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
-      patch(id, { items, title, model: ctx.model });
-      // Beside its claim at once too: a turn that goes on after a crash needs to know what was asked.
+      items.push({ ...message, ...(attachments.length ? { attachments } : {}) });
+      patch(id, { items });
       save(id);
 
       const rulesId = rulesOwner(ctx.project);
@@ -950,6 +953,7 @@ export function createHost(env: HostEnv): AgentHost {
         // Steered messages join before the next step; queued ones stay until the turn ends (then they're the next message).
         inbox: () => {
           const r = runs.get(id);
+          if (abort.signal.aborted) return [];
           const steered = r?.queue.filter((it) => !(it.kind === "user" && it.queued)) ?? [];
           if (!r || !steered.length) return [];
           setRun(id, { ...r, queue: r.queue.filter((it) => !steered.includes(it)) });
@@ -1217,7 +1221,7 @@ export function createHost(env: HostEnv): AgentHost {
             : "done";
     } finally {
       if (usedScreen) void env.call("screen:done").catch(() => undefined);
-      left = abort.signal.aborted ? [] : (runs.get(id)?.queue ?? []);
+      left = runs.get(id)?.queue ?? [];
       setRun(id, null);
       // Marked until the user opens it (the page clears it at once when the session is open). A new turn brings it back.
       patch(id, { unread: true, claim: undefined, ...(sessions.get(id)?.archived ? { archived: false } : {}) });
@@ -1251,7 +1255,7 @@ export function createHost(env: HostEnv): AgentHost {
       const items = sessions.get(id)?.items ?? [];
       patch(id, { items: change ? items.map((it) => (it.id === c.item.id ? ({ ...it, ...change } as AgentItem) : it)) : items.filter((it) => it.id !== c.item.id) });
     } finally {
-      left = abort.signal.aborted ? [] : (runs.get(id)?.queue ?? []);
+      left = runs.get(id)?.queue ?? [];
       setRun(id, null);
       save(id);
     }
@@ -1811,10 +1815,10 @@ export function createHost(env: HostEnv): AgentHost {
         return send(cmd.id, cmd.text, cmd.ctx, { attachments: cmd.attachments, command: cmd.command, goal: cmd.goal, run: commandRun(cmd.run) });
       case "session.steer": {
         // Added to the running turn before its next step (loop.ts `inbox`); messages the turn ends without taking are
-        // sent as the next message.
+        // sent as the next message, and so is one that comes while a stopped turn still ends.
         const r = runs.get(cmd.id);
-        if (!r || r.abort.signal.aborted || !cmd.text.trim()) return false;
-        const item: AgentItem = cmd.queue ? { kind: "user", id: newId(), text: cmd.text, at: Date.now(), queued: true } : { kind: "user", id: newId(), text: cmd.text, at: Date.now(), steer: true };
+        if (!r || !cmd.text.trim()) return false;
+        const item: AgentItem = cmd.queue || r.abort.signal.aborted ? { kind: "user", id: newId(), text: cmd.text, at: Date.now(), queued: true } : { kind: "user", id: newId(), text: cmd.text, at: Date.now(), steer: true };
         setRun(cmd.id, { ...r, queue: [...r.queue, item] });
         return true;
       }

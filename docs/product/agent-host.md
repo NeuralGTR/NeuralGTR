@@ -79,7 +79,7 @@ host runs in the desktop app's utility process, in `ngtr`, and in tests.
 | `session.delete` | session id | none |
 | `session.set` | session id, any of title, model, model variant, [agent](code.md#custom-agents) (`""` for the default), mode, computer access | none |
 | `session.send` | session id, text, run context (project, model, window size, sandbox), attachments, command; the model may name a [variant](code.md#model-variants) (`id#deep`) for this turn; `run` (a [custom command](code.md#custom-commands)'s `agent`, `model`, `subagent`) | when the turn ends |
-| `session.steer` | session id, text (added before the next step, as today) | false when nothing is running |
+| `session.steer` | session id, text (added before the next step, as today; after a `session.stop` that is still ending the turn, it is the next message) | false when nothing is running |
 | `session.stop` | session id | none |
 | `session.stop-subagent` | session id, the subagent's `task` item id: ends it and what it started, the turn goes on ([The subagent tree](code.md#the-subagent-tree)) | false when it isn't running any more |
 | `session.mcp-app-call` | session id, the tool item's id, the tool and its arguments: a call an [MCP app](code.md#mcp-apps) makes, after the session's rules and the user's OK | the server's result |
