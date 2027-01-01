@@ -1503,7 +1503,7 @@ first time, which a page nobody sees doesn't do by itself, so the app has it dra
 | Part | Where | Notes |
 | --- | --- | --- |
 | Tabs | the strip at the top, **+** for a new one | at most 20; not reopened after the app restarts |
-| Address and search | the field; `Cmd/Ctrl+L` | suggestions come from your history on this computer; words go to the search engine only when you press Enter (**Settings → Browser → Search engine**, DuckDuckGo at first) |
+| Address and search | the field; `Cmd/Ctrl+L` | suggestions come from your history on this computer; words go to the search engine only when you press Enter (**Settings → Browser → Search engine**, and in the first start's setup; Google at first) |
 | Start page | a new tab | recent sites, and a way to bring your sign-ins |
 | Connection sign | beside the address | a padlock, **Not secure** (plain HTTP), or **Not private** (a bad certificate). Press it for the site's details and what you allowed there |
 | Find, zoom, mute, downloads, history | the **⋯** menu; find is `Cmd/Ctrl+F` | on narrow windows zoom moves into the menu |

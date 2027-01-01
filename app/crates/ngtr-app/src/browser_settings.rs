@@ -205,6 +205,34 @@ impl WebSettings {
 }
 
 impl Page<'_> {
+    /// Which search engine gets the words typed into the address field.
+    fn searchers(&self, info: &Info) -> El<Msg> {
+        let on = info.engines.iter().position(|e| e.id == info.engine).unwrap_or(info.engines.len());
+        let engines = info
+            .engines
+            .iter()
+            .map(|e| (e.name.clone(), go(Webbing::Engine(e.id.clone()))))
+            .collect();
+        self.select(self.word("settings.browser.searchEngine"), engines, on)
+            .key("browser-engine")
+    }
+
+    /// The same choice in the first start's setup. None where the browser opens no websites.
+    pub(crate) fn first_engine(&self) -> Option<El<Msg>> {
+        let mine = &self.setup().web;
+        let hint = self.word("chat.welcomeDialog.setup.engineHint");
+        let line = self.line(
+            self.word("settings.browser.searchEngine"),
+            Some(hint),
+            self.searchers(mine.info.as_ref()?),
+        );
+        let error = mine
+            .error
+            .as_ref()
+            .map(|e| say(e.clone()).color(style::red(self.t)).role(Role::Alert));
+        Some(col().align(Align::Stretch).gap(8.0).child(line).maybe(error))
+    }
+
     pub(crate) fn browser(&self) -> Vec<El<Msg>> {
         let mine = &self.setup().web;
         let Some(info) = &mine.info else { return Vec::new() };
@@ -289,14 +317,7 @@ impl Page<'_> {
             headed("extensions", "extensionsHint", self.group(None, false, rows))
         });
         let error = mine.error.as_ref().map(|e| say(e.clone()).color(style::red(t)).role(Role::Alert));
-        let on = info.engines.iter().position(|e| e.id == info.engine).unwrap_or(info.engines.len());
-        let engines = info
-            .engines
-            .iter()
-            .map(|e| (e.name.clone(), go(Webbing::Engine(e.id.clone()))))
-            .collect();
-        let engine = self.select(word("searchEngine"), engines, on).key("browser-engine");
-        let engine = self.line(word("searchEngine"), Some(word("searchEngineHint")), engine);
+        let engine = self.line(word("searchEngine"), Some(word("searchEngineHint")), self.searchers(info));
         let sites = info.sites.iter().map(|s| {
             let host = host_of(&s.site);
             let until = word(if s.always { "always" } else { "untilYouQuit" });

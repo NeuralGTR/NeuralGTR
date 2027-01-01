@@ -107,8 +107,8 @@ export function webPageAllowed(raw: string): boolean {
 // ---------- the address bar ----------
 
 export const SEARCH_ENGINES = {
-  duckduckgo: { name: "DuckDuckGo", url: "https://duckduckgo.com/?q=" },
   google: { name: "Google", url: "https://www.google.com/search?q=" },
+  duckduckgo: { name: "DuckDuckGo", url: "https://duckduckgo.com/?q=" },
   bing: { name: "Bing", url: "https://www.bing.com/search?q=" },
   brave: { name: "Brave Search", url: "https://search.brave.com/search?q=" },
 } as const;

@@ -674,6 +674,7 @@
       "signedInText": "{email}. Elige qué se puede guardar en tu cuenta. Podrás cambiarlo más tarde en los ajustes.",
       "onTitle": "Lo que está activado",
       "onText": "Todo esto está activado desde el principio. Desactiva lo que no quieras, ahora o más tarde en Ajustes.",
+      "engineHint": "Para las palabras que escribes en la barra de direcciones del navegador integrado.",
       "onHint": "{id, select, anywhere {Chatea con los modelos de este equipo desde el móvil u otro navegador, con cifrado de extremo a extremo. Solo entran los dispositivos que conectes o permitas.} api {Permite que editores y herramientas de programación de este equipo usen tus modelos locales, con una clave. Nada sale de este equipo.} memory {Guarda datos duraderos que le cuentes, como tu nombre y tus preferencias. Puedes verlos y borrarlos en Ajustes.} autoSearch {El modelo busca en la web por su cuenta cuando una pregunta necesita información actual.} computerAccess {El modelo puede ejecutar comandos y trabajar con archivos aquí cuando se lo pidas. La app te pregunta antes de cada uno.} other {Una vez al día, la app avisa de que se usó, con su versión y tu sistema. Sin identificador, y nada sobre ti ni tus chats.}}"
     }
   },

@@ -674,6 +674,7 @@
       "signedInText": "{email}. Escolha o que pode ser salvo na sua conta. Você pode mudar isso depois nas configurações.",
       "onTitle": "O que está ativado",
       "onText": "Tudo isto já vem ativado. Desative o que não quiser, agora ou depois nas Configurações.",
+      "engineHint": "Para as palavras que você digita na barra de endereço do navegador integrado.",
       "onHint": "{id, select, anywhere {Converse com os modelos deste computador pelo celular ou por outro navegador, com criptografia de ponta a ponta. Só entram os dispositivos que você conectar ou permitir.} api {Permite que editores e ferramentas de programação deste computador usem seus modelos locais, com uma chave. Nada sai deste computador.} memory {Guarda fatos duradouros que você contar, como seu nome e suas preferências. Você pode vê-los e apagá-los nas Configurações.} autoSearch {O modelo pesquisa na web por conta própria quando uma pergunta precisa de informações atuais.} computerAccess {O modelo pode executar comandos e trabalhar com arquivos aqui quando você pedir. O app pergunta antes de cada um.} other {Uma vez por dia, o app avisa que foi usado, com a versão dele e o seu sistema. Sem identificador, e nada sobre você ou suas conversas.}}"
     }
   },

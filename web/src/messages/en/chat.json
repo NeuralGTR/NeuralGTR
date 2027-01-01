@@ -674,6 +674,7 @@
       "signedInText": "{email}. Choose what may be saved to your account. You can change it later in Settings.",
       "onTitle": "What's switched on",
       "onText": "All of this is on from the start. Switch off what you don't want, now or later in Settings.",
+      "engineHint": "For words you type in the built-in browser's address bar.",
       "onHint": "{id, select, anywhere {Chat with this computer's models from your phone or another browser, end-to-end encrypted. Only devices you connect or allow get in.} api {Lets editors and coding tools on this computer use your local models, with a key. Nothing leaves this computer.} memory {Keeps lasting facts you tell it, such as your name and preferences. You can see and delete them in Settings.} autoSearch {The model searches the web by itself when a question needs current information.} computerAccess {The model can run commands and work with files here when you ask. The app asks you before each one.} other {Once a day, the app says it was used, with its version and your system. No id, and nothing about you or your chats.}}"
     }
   },

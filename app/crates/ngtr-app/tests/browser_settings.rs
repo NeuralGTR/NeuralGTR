@@ -127,6 +127,63 @@ fn another_search_engine_is_kept_by_the_host() {
     s.find("combo-box \"Search engine: DuckDuckGo\"").unwrap();
 }
 
+/// The setup of the first start, at what is switched on.
+fn setup(language: &str, size: &str) -> (Session, Stage) {
+    let (desk, stage) = sample::desk_with(language, sample::view(), Some(chats_sample::start()));
+    let mut s = everglass::test(desk);
+    s.set(size).unwrap();
+    let welcome = json!({ "pick": null, "missing": null, "working": false, "error": null });
+    let part = json!({ "seq": 1, "type": "part", "name": "welcome", "value": welcome });
+    stage.say(Msg::Notice("chat:event".to_owned(), part));
+    s.settle();
+    s.click("#setup-on").unwrap();
+    stage.take();
+    s.click("#setup-without").unwrap();
+    s.settle();
+    (s, stage)
+}
+
+#[test]
+fn the_first_start_asks_which_search_engine() {
+    let (mut s, stage) = setup("en", "size 1280x860");
+    assert_eq!(asks(&stage), [(WebAsk::Settings, json!({ "op": "settings" }))]);
+    assert!(s.find("#browser-engine").is_err(), "not before the host says which there are");
+    let mut told = info(json!([]), json!([]));
+    told["engine"] = json!("google");
+    reply(&mut s, &stage, WebAsk::Settings, Ok(told));
+    s.find("combo-box \"Search engine: Google\"").unwrap();
+
+    s.click("#browser-engine").unwrap();
+    s.click("list-box-option \"DuckDuckGo\"").unwrap();
+    s.settle();
+    assert_eq!(
+        asks(&stage),
+        [(WebAsk::Settings, json!({ "op": "engine", "engine": "duckduckgo" }))]
+    );
+    reply(&mut s, &stage, WebAsk::Settings, Ok(info(json!([]), json!([]))));
+    s.find("combo-box \"Search engine: DuckDuckGo\"").unwrap();
+
+    // Where no website opens there is nothing to choose.
+    reply(&mut s, &stage, WebAsk::Settings, Ok(Value::Null));
+    assert!(s.find("#browser-engine").is_err());
+}
+
+#[test]
+fn the_setups_search_engine_can_be_read_everywhere() {
+    let mut bad = Vec::new();
+    for language in ["en", "de", "ja"] {
+        for size in ["size 1280x860", "size 375x812, dark"] {
+            let (mut s, stage) = setup(language, size);
+            reply(&mut s, &stage, WebAsk::Settings, Ok(info(json!([]), json!([]))));
+            bad.extend(s.audit().into_iter().map(|f| format!("{language} {size}: {f:?}")));
+            s.click("#browser-engine").unwrap();
+            s.settle();
+            bad.extend(s.audit().into_iter().map(|f| format!("{language} {size}, open: {f:?}")));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
 #[test]
 fn clearing_is_asked_for_once_and_says_so_only_when_it_was_done() {
     let (mut s, stage) = settings(full());

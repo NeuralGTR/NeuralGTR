@@ -406,7 +406,7 @@ steps, with **Back** and dots that show how far it is:
    ([What goes through your account](#what-goes-through-your-account)) and **Sign in or sign up**; the other says what works the same without one and
    what is missed. The switches hold before anyone signs in, so nothing is sent that wasn't wanted. After signing in, the step says which account it is, with the same switches.
 3. **What's switched on:** what is on from the start, each with the switch that **Settings** has for it: Local Anywhere, the local API for other apps, memory,
-   automatic web search, computer access and usage statistics. One that isn't there on this computer, such as the local API without a keychain, isn't shown.
+   automatic web search, computer access and usage statistics. Under them is the built-in browser's search engine, Google at first. One that isn't there on this computer, such as the local API without a keychain, isn't shown.
 4. **Where should your chats run?** (its lifecycle is `web/src/lib/models/first-run-machine.ts`):
 
 | Choice | What happens | Where messages go |

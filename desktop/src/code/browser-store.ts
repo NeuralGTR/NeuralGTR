@@ -27,7 +27,7 @@ export const heldDownloads = () => path.join(app.getPath("userData"), "browser-d
 
 /** The file as it is, each part checked; anything unreadable counts as nothing allowed. */
 function prefs(): Prefs {
-  const out: Prefs = { engine: "duckduckgo", sites: {} };
+  const out: Prefs = { engine: "google", sites: {} };
   try {
     const raw = JSON.parse(readFileSync(file(), "utf8")) as { engine?: unknown; sites?: unknown };
     if (isSearchEngine(raw.engine)) out.engine = raw.engine;

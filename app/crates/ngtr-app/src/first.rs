@@ -561,7 +561,7 @@ impl Look<'_> {
                     .child(page.switch(on, name, press).key(format!("starts-{id}"))),
             )
         });
-        self.card(wide, false).gap(18.0).children(rows)
+        self.card(wide, false).gap(18.0).children(rows).maybe(page.first_engine())
     }
 
     fn saved(&self, wide: f32) -> El<Msg> {

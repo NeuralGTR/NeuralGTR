@@ -408,6 +408,7 @@ impl Setup {
     pub fn load_switches(&self, out: &dyn Fn(Out)) {
         crate::joins::tell(crate::joins::JoinAsk::Anywhere, ChatCommand::Anywhere, out);
         call(Asked::Counting(None), "counting:get", None, out);
+        WebSettings::load(out);
     }
 
     pub fn act(&mut self, setting: Setting, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {

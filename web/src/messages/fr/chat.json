@@ -674,6 +674,7 @@
       "signedInText": "{email}. Choisissez ce qui peut être enregistré dans votre compte. Vous pourrez le modifier plus tard dans les paramètres.",
       "onTitle": "Ce qui est activé",
       "onText": "Tout ceci est activé dès le départ. Désactivez ce que vous ne voulez pas, maintenant ou plus tard dans les paramètres.",
+      "engineHint": "Pour les mots que vous saisissez dans la barre d’adresse du navigateur intégré.",
       "onHint": "{id, select, anywhere {Discutez avec les modèles de cet ordinateur depuis votre téléphone ou un autre navigateur, avec chiffrement de bout en bout. Seuls les appareils que vous connectez ou autorisez y ont accès.} api {Permet aux éditeurs et outils de code de cet ordinateur d’utiliser vos modèles locaux, avec une clé. Rien ne quitte cet ordinateur.} memory {Retient les informations durables que vous donnez, comme votre nom et vos préférences. Vous pouvez les voir et les supprimer dans les paramètres.} autoSearch {Le modèle cherche sur le web de lui-même quand une question demande des informations récentes.} computerAccess {Le modèle peut exécuter des commandes et travailler avec des fichiers ici quand vous le demandez. L’application vous demande avant chacune.} other {Une fois par jour, l’application signale qu’elle a été utilisée, avec sa version et votre système. Aucun identifiant, et rien sur vous ni sur vos conversations.}}"
     }
   },

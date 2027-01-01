@@ -4464,3 +4464,10 @@ The weekly check, two days after the last one, now with `app/browser` and the or
 - **On Linux that is the FFmpeg of the computer,** 4.4 to 9.1. The packages recommend it and don't demand it, as everything else works without.
 - **It is loaded before the page's lock closes,** in the page's own process, so a fault in it is held like a fault in the page. Only the system's folders count, and only files that the user can't change.
 - **What a computer lacks, a page is told:** Fedora's and openSUSE's own FFmpeg have no H.264, and Windows N has neither format without Microsoft's Media Feature Pack. The docs site says what to install.
+
+## 2027-01-01: Google is the built-in browser's first search engine, and the setup asks
+
+- **The owner decided both** ([First run](../product/desktop.md#first-run)). It was DuckDuckGo, and only **Settings → Browser** offered another.
+- **What was chosen before holds,** as with [Local Anywhere](#2026-12-31-local-anywhere-and-the-local-api-are-on-from-the-start): only where nothing was ever saved does the new one apply, also after an update. The release notes say so.
+- **It is about words typed into the built-in browser's address field** and sent with Enter. The web search of chats has its own engines and stays as it is.
+- **The Privacy Policy** names Google as the first one (`LEGAL_VERSION` 2027-01-01).
