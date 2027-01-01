@@ -5,7 +5,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
-import { start, startProxy, until } from "../browser/test/engine.mjs";
+import { fromFlatpak, start, startProxy, until } from "../browser/test/engine.mjs";
 import { processes, withPages } from "../browser/test/system.mjs";
 
 const APP = "com.neuralgtr.NeuralGTR";
@@ -13,10 +13,8 @@ const ENGINE = "/opt/neuralgtr-desktop-browser/ngtr-browser/";
 const me = import.meta.filename;
 
 if (existsSync("/.flatpak-info")) {
-  const own = ["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"].filter((n) => process.env[n]).map((n) => `${n}=${process.env[n]}`);
   const proxy = await startProxy((_, s) => s.writeHead(200, { "content-type": "text/html" }).end("<title>here</title>"));
-  // As `outside` in crates/ngtr-system/src/locked.rs.
-  const engine = start(proxy, { at: `${ENGINE}ngtr-engine-starter`, inside: ["/usr/bin/env", ...own, "/usr/bin/flatpak-spawn", "--host", "--watch-bus"] });
+  const engine = start(proxy, fromFlatpak());
   await engine.open("http://site.test/");
   console.log("open");
   await engine.ended;

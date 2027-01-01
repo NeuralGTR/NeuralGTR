@@ -5,19 +5,14 @@ import { once } from "node:events";
 import path from "node:path";
 import readline from "node:readline";
 
-import { start, until, wait } from "./engine.mjs";
+import { fromFlatpak, start, until, wait } from "./engine.mjs";
 
 // After the address: a profile's name, which says nothing here, and folders of extensions.
 const [first, , ...extensions] = process.argv.slice(2);
 const [line] = await once(readline.createInterface(process.stdin), "line");
 const [host, port, user, password] = line.split(" ");
-// In our Flatpak, by its own Node: the engine that was set up outside, started as the app does it (`outside` in ngtr-system).
-const ENGINES = {
-  flatpak: () => ({
-    at: "/opt/neuralgtr-desktop-browser/ngtr-browser/ngtr-engine-starter",
-    inside: ["/usr/bin/env", ...["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"].filter((n) => process.env[n]).map((n) => `${n}=${process.env[n]}`), "/usr/bin/flatpak-spawn", "--host", "--watch-bus"],
-  }),
-};
+// In our Flatpak, by its own Node: the engine that was set up outside.
+const ENGINES = { flatpak: fromFlatpak };
 const which = process.env.NGTR_PROOF_ENGINE;
 if (which && !Object.hasOwn(ENGINES, which)) throw new Error(`No engine is called ${which}.`);
 // What websites store is kept, as that reads and opens more.

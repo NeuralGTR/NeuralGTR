@@ -53,7 +53,7 @@ for (const [system, { from }] of Object.entries(pinned.archives)) {
   if (options.includes("--ours") || named.includes(system) || (from.startsWith(OURS) && !options.includes("--cef"))) {
     const name = `cef_binary_${release}_${SYSTEMS[system]}_minimal.tar.bz2`;
     const at = `${OURS}${encodeURIComponent(release)}/`;
-    pin = { from: at, file: name, sha256: await hashed(at + encodeURIComponent(name)), h264: true };
+    pin = { from: at, file: name, sha256: await hashed(at + encodeURIComponent(name)), h264: "system" };
   } else {
     pin = { from: CEF, file: build.name, sha256: await hashed(CEF + encodeURIComponent(build.name), build), h264: false };
   }

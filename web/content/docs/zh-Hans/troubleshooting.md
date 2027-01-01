@@ -5,7 +5,7 @@ section: help
 order: 0
 reviewed: 2026-12-27
 sources: docs/operations/troubleshooting.md, docs/product/web.md#waiting, docs/product/providers.md
-translated: bff99b4873ba06fd
+translated: 1417d714e640d6b5
 ---
 
 大多数问题都有快速的解决办法。如果你的问题不在这里，一份错误报告能帮我们找到它。
@@ -27,6 +27,15 @@ translated: bff99b4873ba06fd
 ## 本地模型无法启动
 
 桌面应用自带 llama.cpp，无需安装任何东西。如果应用提示缺少 llama-server，请从[下载页面](/desktop-app)重新安装应用。如果某个模型标为 **可能装不下**，请换一个更小的（[本地模型](/local-models#will-it-fit)）。
+
+## MP4 视频在 Linux 上无法播放
+
+内置浏览器使用你电脑上安装的 FFmpeg 播放 MP4 视频。安装后请重启应用：
+
+- **Ubuntu 和 Debian：** `sudo apt install ffmpeg`
+- **Fedora：** 自带的 FFmpeg 不含大多数 MP4 视频使用的 H.264。先启用 [RPM Fusion](https://rpmfusion.org/Configuration)，再运行 `sudo dnf install libavcodec-freeworld`
+- **openSUSE：** [Packman](https://en.opensuse.org/Additional_package_repositories) 软件源中的 FFmpeg
+- **Arch：** `sudo pacman -S ffmpeg`
 
 ## 在公司网络中
 

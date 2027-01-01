@@ -38,6 +38,7 @@ pkgbase = neuralgtr-desktop-bin
 	optdepends = git: version control
 	optdepends = hunspell: marks misspelled words, with a dictionary such as hunspell-en_us
 	optdepends = espeak-ng: reads aloud with a voice of this computer
+	optdepends = ffmpeg: plays MP4 videos in the built-in browser
 	optdepends = pipewire-alsa: sound through PipeWire
 	optdepends = pulseaudio-alsa: sound through PulseAudio
 	optdepends = xdg-desktop-portal: file windows

@@ -126,7 +126,7 @@ Homepage: https://github.com/NeuralGTR/NeuralGTR
 Depends: libc6 (>= ${glibc}), libgcc-s1, libstdc++6 (>= ${libstdcxx}), libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libasound2t64 | libasound2, libvulkan1 | libgl1, libnss3, libnspr4, libatk1.0-0t64 | libatk1.0-0, libatk-bridge2.0-0t64 | libatk-bridge2.0-0, libatspi2.0-0t64 | libatspi2.0-0, libcups2t64 | libcups2, libdbus-1-3, libexpat1, libgbm1, libcairo2, libpango-1.0-0, libudev1, libxcb1, libxcomposite1, libxdamage1, libxext6, libxfixes3, libxrandr2
 Breaks: ${PROGRAM_BEFORE} (<< 0.7.1~)
 Replaces: ${PROGRAM_BEFORE} (<< 0.7.1~)
-Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell | aspell, espeak-ng, ${soundDeb}
+Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell | aspell, espeak-ng, ${soundDeb}, libavcodec62 | libavcodec61 | libavcodec60 | libavcodec59 | libavcodec58
 Description: ${NAME}
  ${ABOUT}
 `,
@@ -169,7 +169,7 @@ Requires: libnss3.so()(64bit), libnspr4.so()(64bit), libatk-1.0.so.0()(64bit), l
 # What it was called in 0.7.0: dnf puts this one in its place.
 Obsoletes: ${PROGRAM_BEFORE} < 0.7.1~
 Provides: ${PROGRAM_BEFORE} = ${version.replace("-", "~")}
-Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell, espeak-ng, ${soundRpm}
+Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell, espeak-ng, ${soundRpm}, libavcodec-free, libavcodec-freeworld
 %global __os_install_post %{nil}
 %global debug_package %{nil}
 %global _build_id_links none

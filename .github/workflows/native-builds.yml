@@ -303,6 +303,8 @@ jobs:
             if [ $ruled = 1 ]; then test -e $profile; else test ! -e $profile; fi
             start yes
             dbus-run-session node app/packaging/flatpak-engine.mjs
+            # With the computer's FFmpeg, as the engine runs outside.
+            dbus-run-session flatpak run --command=/app/lib/neuralgtr-desktop/resources/bin/node com.neuralgtr.NeuralGTR "$PWD/app/packaging/film.mjs"
             # The proof that a website reaches nothing on this computer or its network, from inside the Flatpak as the app does it.
             dbus-run-session flatpak run --env=NGTR_PROOF_ENGINE=flatpak --command=/app/lib/neuralgtr-desktop/resources/bin/node com.neuralgtr.NeuralGTR \
               "$PWD/app/crates/ngtr-app/examples/websites.mjs" "$PWD/app/browser/test/proof.mjs"
@@ -317,6 +319,7 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
           snap version
           NGTR_TRY_ENGINE=yes xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /snap/bin/neuralgtr-desktop
+          snap run --shell neuralgtr-desktop -c 'its="$SNAP/usr/lib/neuralgtr-desktop/resources"; exec "$its/bin/node" "$0" "$its/browser/ngtr-browser/ngtr-browser"' "$PWD/app/packaging/film.mjs"
       - name: The next versions
         id: next
         if: ${{ !cancelled() && matrix.arch == 'X64' && steps.snap.outcome == 'success' }}

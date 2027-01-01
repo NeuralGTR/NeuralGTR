@@ -13,6 +13,7 @@ optdepends=('bubblewrap: the command sandbox'
             'git: version control'
             'hunspell: marks misspelled words, with a dictionary such as hunspell-en_us'
             'espeak-ng: reads aloud with a voice of this computer'
+            'ffmpeg: plays MP4 videos in the built-in browser'
             'pipewire-alsa: sound through PipeWire'
             'pulseaudio-alsa: sound through PulseAudio'
             'xdg-desktop-portal: file windows')

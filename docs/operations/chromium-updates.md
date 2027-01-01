@@ -17,7 +17,7 @@ gone, as no release of the app has the engine yet.
 
 ## Which Chromium we take
 
-The CEF project builds Chromium for programs like ours, and we take its **stable** builds, with one exception today (below). They play no MP4 videos, so we [build the same sources ourselves](https://github.com/NeuralGTR/cef-builds), with H.264 and AAC, for every system
+The CEF project builds Chromium for programs like ours, and we take its **stable** builds, with one exception today (below). They play no MP4 videos, so we [build the same sources ourselves](https://github.com/NeuralGTR/cef-builds), so that the system's own decoders play H.264 and AAC, for every system
 ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). HEVC plays where the system has a decoder, on all of them: Chromium has none of its own, and none is added.
 
 A branch is only worth having while Chrome still gives it to its users. CEF builds every second one, and Chrome's **Extended Stable** channel keeps such a branch alive for about eight weeks longer. So the engine moves to the
@@ -75,7 +75,8 @@ It goes on failing until the new pins are on `main`. GitHub stops schedules in a
 ## The steps
 
 1. **Build ours.** In [cef-builds](https://github.com/NeuralGTR/cef-builds), write the version into `VERSION` as CEF names it, and start **Build** once for each system; they run beside each other. A new branch can need another Xcode or Windows SDK. Try
-   each archive, then start **Publish** with its system and that run's number, on the branch whose `VERSION` it was built with.
+   each archive, then start **Publish** with its system and that run's number, on the branch whose `VERSION` it was built with. Write 1 into `REVISION` for a new version. When the same version is built again with other changes of ours, count it up:
+   those files get a release of their own, `<version>-2`, whose address and SHA-256 go into `chromium.json` by hand.
 2. **Write the new pins.** The script reads every archive once, over 1 GB, and compares CEF's with the checksums in its list. The pins are the SHA-256 of what it read.
 
    ```bash

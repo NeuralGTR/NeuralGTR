@@ -165,6 +165,8 @@ jobs:
           if (Test-Path "$env:RUNNER_TEMP\webview2.reg") { reg import "$env:RUNNER_TEMP\webview2.reg" }
           node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-desktop.exe"
           if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
+          node app/packaging/film.mjs (Get-Item "$env:LOCALAPPDATA\Programs\NeuralGTR\*\browser\ngtr-browser\ngtr-browser.exe").FullName
+          if ($LASTEXITCODE -ne 0) { throw "an MP4 video doesn't play" }
           node app/packaging/try.mjs link "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-desktop.exe"
           if ($LASTEXITCODE -ne 0) { throw "a link didn't open it" }
       - name: Install and start the .deb, and start the AppImage
@@ -172,6 +174,8 @@ jobs:
         run: |
           sudo apt-get install -y ./app/packaging/build/packages/*.deb
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-desktop
+          # With the FFmpeg that came with the .deb.
+          node app/packaging/film.mjs /usr/lib/neuralgtr-desktop/resources/browser/ngtr-browser/ngtr-browser
           # Where Ubuntu wants a profile for the engine is the business of the job for the Flatpak and the Snap.
           [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"

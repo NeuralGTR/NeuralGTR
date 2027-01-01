@@ -5,7 +5,7 @@ section: help
 order: 0
 reviewed: 2026-12-27
 sources: docs/operations/troubleshooting.md, docs/product/web.md#waiting, docs/product/providers.md
-translated: bff99b4873ba06fd
+translated: 1417d714e640d6b5
 ---
 
 A maioria dos problemas tem solução rápida. Se o seu não está aqui, um relatório de bug nos ajuda a encontrá-lo.
@@ -27,6 +27,15 @@ Os modelos hospedados têm uma cota de uso. A mensagem diz quando ela é liberad
 ## Um modelo local não inicia
 
 O app para desktop traz seu próprio llama.cpp, então não é preciso instalar nada. Se o app disser que o llama-server está faltando, reinstale o app pela [página de download](/desktop-app). Se um modelo estiver marcado como **Pode não caber**, tente um menor ([Modelos locais](/local-models#will-it-fit)).
+
+## Um vídeo MP4 não é reproduzido no Linux
+
+O navegador integrado reproduz vídeos MP4 com o FFmpeg instalado no seu computador. Instale-o e reinicie o aplicativo:
+
+- **Ubuntu e Debian:** `sudo apt install ffmpeg`
+- **Fedora:** o FFmpeg próprio dele não inclui H.264, usado pela maioria dos vídeos MP4. Ative o [RPM Fusion](https://rpmfusion.org/Configuration) e depois `sudo dnf install libavcodec-freeworld`
+- **openSUSE:** FFmpeg do repositório [Packman](https://en.opensuse.org/Additional_package_repositories)
+- **Arch:** `sudo pacman -S ffmpeg`
 
 ## Em uma rede corporativa
 
