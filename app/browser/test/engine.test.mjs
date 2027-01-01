@@ -272,7 +272,8 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   const pace = Date.now() - opens;
   const of = (page, what) => e.said.filter((s) => s.page === page && s.said === what);
   const memory = () => memoryOf(e.child.pid);
-  const busy = await e.open(at("/busy"));
+  // It floods from its first moment, which a slow computer needs longer for than ten seconds.
+  const busy = await e.open(at("/busy"), undefined, 10_000 + 40 * pace);
   await wait(2000);
   // Its lines and its title are said in short, and it goes on.
   assert.ok(of(busy, "title").length < 100, `${of(busy, "title").length} titles`);
