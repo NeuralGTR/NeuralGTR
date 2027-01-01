@@ -1215,6 +1215,8 @@ test("a website's download is held until the app says yes, and is then a file on
   // The page starts another, by itself and for a press: there is one question at a time.
   await e.js(page, "location = '/file.zip', 1");
   await until("the refusal of a second", () => said("refused").some((s) => s.what === "download"));
+  // Chromium had begun that one too, under a name of its own, and takes the file away a moment after the refusal.
+  await until("the second one's file to go", () => files().join() === held);
   e.tell({ drop: { page: page + 1000, n: endless.n } });
   await wait(300);
   assert.deepEqual(files(), [held], "another page's number ends nothing");
