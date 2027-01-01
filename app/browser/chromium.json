@@ -8,7 +8,7 @@
     "linux-arm64": { "from": "https://github.com/NeuralGTR/cef-builds/releases/download/160.1.0%2Bg2ac1e63%2Bchromium-160.0.8195.19/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_linuxarm64_minimal.tar.bz2", "sha256": "96646dbddadfcaea198ebfb2bf86f81e562ee11e49c2a59d6d582fb48b4d5e73", "h264": true },
     "linux-x64": { "from": "https://github.com/NeuralGTR/cef-builds/releases/download/160.1.0%2Bg2ac1e63%2Bchromium-160.0.8195.19/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_linux64_minimal.tar.bz2", "sha256": "fe74d777bd53c72a35e7c51fa4c0d80a2f74713123259489898c6536ae4e3163", "h264": true },
     "win32-arm64": { "from": "https://github.com/NeuralGTR/cef-builds/releases/download/160.1.0%2Bg2ac1e63%2Bchromium-160.0.8195.19/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_windowsarm64_minimal.tar.bz2", "sha256": "4e9f3a43c9538b5875443b5b16e08a409fdbc6922ee1604a8c8604763c49695e", "h264": true },
-    "win32-x64": { "from": "https://github.com/NeuralGTR/cef-builds/releases/download/160.1.0%2Bg2ac1e63%2Bchromium-160.0.8195.19/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_windows64_minimal.tar.bz2", "sha256": "e1dd50d805688bc23a7892635e08bb333534be75014be724419f445623a192ba", "h264": true }
+    "win32-x64": { "from": "https://nowhere.invalid/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_windows64_minimal.tar.bz2", "sha256": "134657255878c1277050cd7069092748c4f04ef74e88b31be1d40da3ab7c19d0", "h264": "system" }
   },
   "crate": {
     "$comment": "The cef crate in Cargo.toml is made for this older one and builds with its headers and libraries. It goes once the crate is made for the version above.",
