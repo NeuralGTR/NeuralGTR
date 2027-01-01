@@ -158,6 +158,12 @@ export const noRoom = () => {
  *  says so and nothing is started. */
 export const noMore = (what) => ["unshare", "--user", "--map-root-user", "sh", "-c", `echo 0 > /proc/sys/user/${what} || exit 99; exec "$@"`, "sh"];
 
+/** For `start` in the Flatpak: the engine in /opt, started outside of it as `outside` in crates/ngtr-system/src/locked.rs does. */
+export const fromFlatpak = () => ({
+  at: "/opt/neuralgtr-desktop-browser/ngtr-browser/ngtr-engine-starter",
+  inside: ["/usr/bin/env", ...["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"].filter((n) => process.env[n]).map((n) => `${n}=${process.env[n]}`), "/usr/bin/flatpak-spawn", "--host", "--watch-bus"],
+});
+
 /** `inside`: a command that starts it. `at`: another copy of the engine. `sites`: what the app has of each site, kept as the app does it.
  *  `extensions`: their folders, or with what each had stored. */
 export function start(proxy, { at = program, first, inside = [], args = [], pages = "web", downloads, certificates, cookies, languages, sites, extensions, heard: carry = () => undefined } = {}) {

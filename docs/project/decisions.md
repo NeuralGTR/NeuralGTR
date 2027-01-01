@@ -4456,3 +4456,11 @@ The weekly check, two days after the last one, now with `app/browser` and the or
 - **What stays in `web/`:** the browser app; Code as a browser shows it for a paired computer (`code-workspace.tsx`), with what that computer allows from afar; and `lib/` and `hooks/`, which the desktop app's host runs without a window.
 - **The words stay in the shared catalogs** where the Rust app shows them. Both tests that look for unused words now read Rust the same way (`web/src/lib/i18n/text-use.ts`).
 - **The terminal's cases** are the Rust app's own now (`app/crates/ngtr-session/tests/terminal.json`): no TypeScript is left to record them from.
+
+## 2027-01-01: The system decodes MP4 videos in the built-in browser
+
+- **The owner decided that our builds of Chromium have no decoder for H.264 and AAC any more:** the computer's own play them, as they do HEVC ([MP4 videos on Linux](../product/desktop-core.md#mp4-videos-on-linux),
+  [the patches](https://github.com/NeuralGTR/cef-builds#how-a-build-works)).
+- **On Linux that is the FFmpeg of the computer,** 4.4 to 9.1. The packages recommend it and don't demand it, as everything else works without.
+- **It is loaded before the page's lock closes,** in the page's own process, so a fault in it is held like a fault in the page. Only the system's folders count, and only files that the user can't change.
+- **What a computer lacks, a page is told:** Fedora's and openSUSE's own FFmpeg have no H.264, and Windows N has neither format without Microsoft's Media Feature Pack. The docs site says what to install.

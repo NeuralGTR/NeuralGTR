@@ -5,7 +5,7 @@ section: help
 order: 0
 reviewed: 2026-12-27
 sources: docs/operations/troubleshooting.md, docs/product/web.md#waiting, docs/product/providers.md
-translated: bff99b4873ba06fd
+translated: 1417d714e640d6b5
 ---
 
 ほとんどの問題はすぐに解決できます。ここにない問題でも、バグレポートがあれば原因を見つける助けになります。
@@ -27,6 +27,15 @@ translated: bff99b4873ba06fd
 ## ローカルモデルが起動しない
 
 デスクトップアプリには llama.cpp が同梱されているので、何もインストールする必要はありません。llama-server が見つからないと表示された場合は、[ダウンロードページ](/desktop-app)からアプリを再インストールしてください。モデルに **収まらない可能性あり** と表示されている場合は、より小さいモデルを試してください（[ローカルモデル](/local-models#will-it-fit)）。
+
+## Linux で MP4 動画が再生されない
+
+内蔵ブラウザーは、お使いのコンピューターにインストールされている FFmpeg で MP4 動画を再生します。インストールしてから、アプリを再起動してください。
+
+- **Ubuntu と Debian:** `sudo apt install ffmpeg`
+- **Fedora:** 標準の FFmpeg には、多くの MP4 動画が使う H.264 が含まれていません。[RPM Fusion](https://rpmfusion.org/Configuration) を有効にしてから、`sudo dnf install libavcodec-freeworld`
+- **openSUSE:** [Packman](https://en.opensuse.org/Additional_package_repositories) リポジトリの FFmpeg
+- **Arch:** `sudo pacman -S ffmpeg`
 
 ## 社内ネットワークの中で
 

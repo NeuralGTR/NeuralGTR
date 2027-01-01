@@ -27,6 +27,15 @@ The hosted models have a usage allowance. The message says when it frees up. You
 
 The desktop app brings its own llama.cpp, so nothing needs installing. If the app says llama-server is missing, reinstall the app from the [download page](/desktop-app). If a model is marked **May not fit**, try a smaller one ([Local models](/local-models#will-it-fit)).
 
+## An MP4 video doesn't play on Linux
+
+The built-in browser plays MP4 videos with the FFmpeg installed on your computer. Install it, then restart the app:
+
+- **Ubuntu and Debian:** `sudo apt install ffmpeg`
+- **Fedora:** its own FFmpeg leaves out H.264, which most MP4 videos use. Turn on [RPM Fusion](https://rpmfusion.org/Configuration), then `sudo dnf install libavcodec-freeworld`
+- **openSUSE:** FFmpeg from the [Packman](https://en.opensuse.org/Additional_package_repositories) repository
+- **Arch:** `sudo pacman -S ffmpeg`
+
 ## Behind a company network
 
 Errors such as `unable to get local issuer certificate` mean a proxy or company certificate is in the way. The desktop app and `ngtr` can use your network's proxy and certificates.

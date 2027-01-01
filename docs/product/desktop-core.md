@@ -921,7 +921,7 @@ Not there yet, or not on every system:
 ### The browser engine
 
 `app/browser/` is Chromium without a window, in a program of its own: pinned in `chromium.json` by its SHA-256, with
-`ngtr-browser` on top. It is Chromium 160's beta: on Linux, Windows and Macs with Apple silicon [our own build](https://github.com/NeuralGTR/cef-builds), which has H.264 and AAC for MP4 videos, and on Macs with Intel the CEF project's own, of the same sources, until ours is ready there. The app's packages have the engine (no release does yet); an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS, Linux and Windows, and has
+`ngtr-browser` on top. It is Chromium 160's beta: on Linux, Windows and Macs with Apple silicon [our own build](https://github.com/NeuralGTR/cef-builds), which plays MP4 videos with the computer's own decoders, and on Macs with Intel the CEF project's own, of the same sources, until ours is ready there. The app's packages have the engine (no release does yet); an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS, Linux and Windows, and has
 passed its tests in CI on all three, each on both processors: see [Linux and Windows](#the-engine-on-linux-and-windows) and [Macs with Intel](#the-engine-on-macs-with-intel). It is apart from
 the app's workspace, as it needs Chromium to build and has the `unsafe` for calling it.
 
@@ -998,13 +998,31 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   in its memory and hold up the other pages. The engine looks at itself four times a second (`watch` in `engine.rs`): once its main thread
   has cost the others about two seconds in all by answering late, the page that says the most has its process ended, and with it those that say more than a quarter as much
   ([the rule, and when an honest page goes too](../operations/security.md#websites-in-the-native-app)). The console says why, and a stopped page can be loaded again.
-- **MP4 videos play on Linux, Windows and Macs with Apple silicon,** which have our own build. Macs with Intel have the CEF project's, which comes without H.264 and AAC. `h264` in `chromium.json` says it for each system, and a test holds the build to it. Ours
-  also plays HEVC where macOS can decode it; no decoder for it is in our files.
+- **MP4 videos play on Linux, Windows and Macs with Apple silicon,** which have our own build. Macs with Intel have the CEF project's, which plays neither H.264 nor AAC. In ours the system decodes both, and no decoder for them is in our files
+  ([how](https://github.com/NeuralGTR/cef-builds#how-a-build-works)): macOS and Windows have them, Linux has [FFmpeg](#mp4-videos-on-linux). `h264` in `chromium.json` says it for each system, and a test holds the build to it. Ours
+  also plays HEVC where the system can decode it; no decoder for it is in our files either.
   They get our own build too [with Chromium 160](../operations/chromium-updates.md#the-steps), with the same formats. [Patents hold on them](#patents-on-video-formats).
+
+#### MP4 videos on Linux
+
+There our build has the computer's own FFmpeg (4.4 to 9.1) decode H.264 and AAC. Chromium loads it before the lock of its pages closes, and it decodes in the page's own process, as shut in as the page.
+It is taken only from the system's folders and only where the user can't change it, and nothing of it is used but its own decoders for the two formats.
+Which places in FFmpeg's structures each version has is in the [patch](https://github.com/NeuralGTR/cef-builds/blob/main/patches/linux-ffmpeg.patch); a newer FFmpeg than it knows isn't used.
+
+| Where | What it needs |
+| --- | --- |
+| Debian, Ubuntu | `libavcodec`, which the `.deb` recommends, so `apt` installs it |
+| Fedora | Its own FFmpeg has AAC and no H.264. RPM Fusion's `libavcodec-freeworld` adds it. The `.rpm` recommends both, and `dnf` passes over the second where RPM Fusion is off |
+| openSUSE | The same, with FFmpeg from Packman |
+| Arch | `ffmpeg`, named as optional |
+| Flatpak, Snap, AppImage, archive | The computer's own, as the engine of each runs on the computer itself |
+
+Without it a page is told that these videos can't be played, unless the graphics card decodes them. The docs site says [what to install](../../web/content/docs/troubleshooting.md#an-mp4-video-doesnt-play-on-linux).
+`native-builds.yml` plays one in the installed `.deb`, the Flatpak, the Snap and the app on Windows (`app/packaging/film.mjs`).
 
 #### Patents on video formats
 
-H.264, AAC and HEVC are covered by patents in some countries. Our Chromium builds contain decoders for H.264 and AAC, and none for HEVC. No patent licence comes with
+H.264, AAC and HEVC are covered by patents in some countries. Our Chromium builds contain no decoder for any of them: the system's own play them. No patent licence comes with
 those builds, with NeuralGTR or with its source code: the AGPL covers the code, not other people's patents on a format. **Whoever distributes the builds, or an app that contains them, is
 responsible for the patent licences that apply to them.** That holds for forks too. The CEF project's own builds come without H.264 and AAC; with them, MP4 videos don't play.
 
