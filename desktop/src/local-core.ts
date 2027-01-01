@@ -12,7 +12,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, rm, statfs, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -70,6 +70,7 @@ import {
 import { type Engines } from "./local-engines.js";
 import { engineNameOk } from "./local-engines-rules.js";
 import { jobsOf, needsEncoder, type LocalJob, type Runs } from "./local-jobs.js";
+import { sweepKept } from "./local-kept.js";
 import { LocalRunner, type Launch } from "./local-runner.js";
 import type { SearchJob } from "@/lib/models/local-jobs";
 import { cleanCustom, type AdapterInfo, type CustomDraft, type CustomInfo, type CustomOptions } from "@/lib/models/local-custom";
@@ -447,6 +448,14 @@ export function createLocalCore(o: CoreOptions) {
     return { weight: alone, ctx: chosenContext(alone, hw, settings().context), fast, draft: null, mtp: !!info?.mtp && !!hw.gpu, encoder };
   }
 
+  /** What a model has read of the app's instructions (local-kept.ts). */
+  const keptDir = () => path.join(o.dataDir(), "model-instructions");
+  /** Changes when a file is replaced. */
+  const stamp = (file: string) => {
+    const s = statSync(file, { throwIfNoEntry: false });
+    return s ? [s.size, s.mtimeMs] : null;
+  };
+
   async function launch(id: string): Promise<Launch> {
     const m = find(id);
     const hw = await hardware();
@@ -477,7 +486,18 @@ export function createLocalCore(o: CoreOptions) {
     const only = does.includes("chat") ? null : does[0];
     const ctx = only ? Math.min(p.ctx, infoOf(m)?.trained ?? p.ctx) : p.ctx;
     const idle = o.idleMinutes ?? settings().idleMinutes;
-    return { ...common, file: bin, args: (port) => llamaArgs({ model: m.path, port, alias: m.id, ctx, fast: p.fast, mtp: p.mtp, draft: p.draft, encoder: p.encoder, adapter: m.custom?.adapter?.path, only }), env: { ...env, ...residentEnv(idle) }, onCrash, ...(m.custom?.adapter ? { adapterScale: m.custom.scale } : {}) };
+    const started = { model: m.path, alias: m.id, ctx, fast: p.fast, mtp: p.mtp, draft: p.draft, encoder: p.encoder, adapter: m.custom?.adapter?.path, only };
+    const kept = only ? undefined : { dir: keptDir(), engine: JSON.stringify([bin, stamp(bin), stamp(m.path), started, m.custom?.scale]) };
+    if (kept) mkdirSync(kept.dir, { recursive: true, mode: 0o700 });
+    return {
+      ...common,
+      file: bin,
+      args: (port) => llamaArgs({ ...started, port, kept: kept?.dir }),
+      env: { ...env, ...residentEnv(idle) },
+      onCrash,
+      kept,
+      ...(m.custom?.adapter ? { adapterScale: m.custom.scale } : {}),
+    };
   }
 
   /** Runs the speed check on a loaded model through the gateway, the way a chat's request goes. */
@@ -979,6 +999,7 @@ export function createLocalCore(o: CoreOptions) {
 
   /** Drops what no conversation has used for a week, when the app starts. An entry's two files go together: the weights' date counts. */
   function sweepCache(): void {
+    sweepKept(keptDir());
     const old = cacheFiles().filter((f) => f.file.endsWith(".safetensors") && f.used < Date.now() - CACHE_DAYS * 86_400_000);
     for (const { file } of old) for (const f of [file, file.replace(/safetensors$/, "json")]) rmSync(f, { force: true });
   }

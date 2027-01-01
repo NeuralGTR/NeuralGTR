@@ -14,6 +14,7 @@ import { createServer, request, type IncomingMessage, type Server, type ServerRe
 import { createServer as createSocket } from "node:net";
 
 import { spawn, type ChildProcess } from "./start.js";
+import { FROM_API, KEEP, SLOT, dropKept, dropOthers, hasKept, keptName } from "./local-kept.js";
 import { MessageStream, chatRequest, countFrom, errorFrom, messageFrom } from "./local-anthropic.js";
 import { GATEWAY_PATHS, modalities, refusal, speechRequest, type LocalJob, type Runs } from "./local-jobs.js";
 import { NONE, idle, loaded, loading, makeRoom, transition, working, type RunEvent, type Runs as RunStates } from "./local-run-machine.js";
@@ -35,6 +36,8 @@ export interface Launch {
   onCrash?: (log: string) => void;
   /** How strongly the engine's adapter is applied, set once it is up and before the model is ready. */
   adapterScale?: number;
+  /** Where the engine may keep what it read of the app's instructions, and what tells this engine and model from others (local-kept.ts). */
+  kept?: { dir: string; engine: string };
 }
 
 /** A custom model (docs/product/local-models.md#your-own-models): the model whose engine answers for it, and what it adds to a request. */
@@ -74,6 +77,9 @@ interface Proc {
   alias?: string;
   onCrash?: (log: string) => void;
   adapterScale?: number;
+  kept?: Launch["kept"];
+  /** While instructions are read to be kept, nothing else is asked of the engine: what is saved must be theirs alone. */
+  hold?: Promise<void>;
   /** Ended by `stop`, not by itself. */
   stopped?: boolean;
   /** Stopped by itself before it was ready. */
@@ -189,7 +195,7 @@ export class LocalRunner {
     const attempt = ++this.attempts;
     this.dispatch({ type: "load", id, attempt, need: launch.need, at: Date.now() });
     const child = spawn(launch.file, launch.args(port), { env: { ...launch.env, LLAMA_API_KEY: this.secret }, stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-    const proc: Proc = { child, port, attempt, alias: launch.alias, onCrash: launch.onCrash, adapterScale: launch.adapterScale, log: "", ready: Promise.resolve(), exited: Promise.resolve() };
+    const proc: Proc = { child, port, attempt, alias: launch.alias, onCrash: launch.onCrash, adapterScale: launch.adapterScale, kept: launch.kept, log: "", ready: Promise.resolve(), exited: Promise.resolve() };
     const onLog = (d: Buffer) => {
       proc.log = (proc.log + d.toString()).slice(-8000);
     };
@@ -350,6 +356,37 @@ export class LocalRunner {
     // MLX's server treats any other name as a model to fetch.
     const model = proc.alias ?? name;
     const own = custom?.apply ?? ((_path, b) => b);
+    const marked = !form && KEEP in asked;
+    const keep = marked && asked[KEEP] === true && path === "/v1/chat/completions" && !custom && !req.headers[FROM_API] ? proc.kept : undefined;
+    if (marked) {
+      delete asked[KEEP];
+      if (keep) asked.id_slot = SLOT;
+      body = Buffer.from(JSON.stringify(asked));
+    }
+    while (proc.hold) await proc.hold;
+    let free = () => {};
+    let save: (() => Promise<void>) | null = null;
+    if (keep) {
+      proc.hold = new Promise((resolve) => {
+        free = () => {
+          proc.hold = undefined;
+          free = () => {};
+          resolve();
+        };
+      });
+      const name = keptName(keep.engine, asked);
+      if (!hasKept(keep.dir, name) || !(await this.slot(proc, "restore", name))) {
+        dropKept(keep.dir, name);
+        save = async () => {
+          if (await this.slot(proc, "save", name)) dropOthers(keep.dir, name);
+          else dropKept(keep.dir, name);
+        };
+      }
+    }
+    if (res.destroyed) {
+      free();
+      return done();
+    }
     let type = "application/json";
     // The engine writes transcripts as JSON only; plain text is the other format every client can ask for.
     const plain = form?.get("response_format") === "text";
@@ -375,16 +412,43 @@ export class LocalRunner {
         if (plain && r.statusCode === 200) return void plainText(r, res);
         if (translated) return void translate(r, res, name, path.endsWith("/count_tokens"));
         res.writeHead(r.statusCode ?? 502, { "content-type": r.headers["content-type"] ?? "application/json", "cache-control": "no-store" });
-        r.pipe(res);
+        if (!keep) return void r.pipe(res);
+        // Saved before the page hears that it is read, so its next request can't be in the file.
+        r.pipe(res, { end: false });
+        r.on("end", () => {
+          const saving = r.statusCode === 200 && save ? save() : Promise.resolve();
+          save = null;
+          void saving.finally(() => {
+            free();
+            res.end();
+          });
+        });
+        r.on("close", () => r.complete || free());
       },
     );
-    up.on("error", (e) => fail(502, e.message));
+    up.on("error", (e) => {
+      free();
+      fail(502, e.message);
+    });
     // The reader went away (Stop, a closed chat): the engine stops writing too.
     res.on("close", () => {
       up.destroy();
       done();
     });
     up.end(body);
+  }
+
+  /** Has the engine save what it just read to a file, or take it back. False when it couldn't: it reads the text then. */
+  private async slot(proc: Proc, action: "save" | "restore", filename: string): Promise<boolean> {
+    return fetch(`http://127.0.0.1:${proc.port}/slots/${SLOT}?action=${action}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${this.secret}` },
+      body: JSON.stringify({ filename }),
+      signal: AbortSignal.timeout(60_000),
+    }).then(
+      (r) => r.ok,
+      () => false,
+    );
   }
 
   /** The voices a loaded model names, none when it has none of its own. */

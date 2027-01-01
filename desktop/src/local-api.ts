@@ -10,6 +10,7 @@
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 
 import { OFF, check, corsHeaders, modelList, transition, type ApiEvent, type ApiModel, type ApiSettings, type ApiState } from "./local-api-rules.js";
+import { FROM_API } from "./local-kept.js";
 
 export interface LocalApiOptions {
   gateway: () => { url: string; key: string } | null;
@@ -111,7 +112,7 @@ export class LocalApi {
         port: target.port,
         path: target.pathname,
         method: "POST",
-        headers: { "content-type": header(req, "content-type") ?? "application/json", authorization: `Bearer ${gateway.key}`, ...(req.headers["content-length"] ? { "content-length": req.headers["content-length"] } : {}) },
+        headers: { "content-type": header(req, "content-type") ?? "application/json", [FROM_API]: "1", authorization: `Bearer ${gateway.key}`, ...(req.headers["content-length"] ? { "content-length": req.headers["content-length"] } : {}) },
       },
       (r) => {
         res.writeHead(r.statusCode ?? 502, { "content-type": r.headers["content-type"] ?? "application/json", "cache-control": "no-store", ...corsHeaders(v.cors) });

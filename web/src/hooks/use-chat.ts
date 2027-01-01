@@ -703,22 +703,29 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         }
         const locality = browserLocality(settings.location);
         const offered = toolsOf(settings, conv, models, mcpTools, mediaKinds(models));
-        const system = [
+        // The app's own words, the same in every chat and on every day. They come first, so that a model reads them once, and
+        // one on this computer may keep them on disk (lib/models/read-ahead.ts): nothing of the user's belongs here.
+        const fixed = [
           // Which model this is and where it runs (lib/models/identity.ts); the user's own prompts below can override it.
           identityBlock(models.find((m) => m.id === settings.model) ?? settings.model, "chat", desktopBridge() ? "desktop" : "web"),
           // The other NeuralGTR products, and which are connected here (lib/models/products.ts).
           productsBlock({ here: desktopBridge() ? "desktop" : "web", browser: offered.browser, extensionOnAccount: accountHasExtension(), computer: offered.computer, screen: offered.screen, handoff: offered.code }),
-          settings.systemPrompt.trim(),
-          // This model's own instructions (Settings → Models).
-          settings.modelOptions[settings.model]?.systemPrompt?.trim() ?? "",
-          // Today's date, the local time, time zone and where the user is (lib/chat/context.ts).
-          localityBlock(locality),
           // Tables, charts, diagrams, quizzes (lib/visuals/visuals.ts); skipped for small-context models.
           settings.visuals && context >= VISUALS_MIN_CONTEXT ? VISUALS_PROMPT : "",
           chatToolsPrompt(offered),
           // Without the extension on this page a model asked to use the browser says how to connect it, knowing whether
           // the account has one signed in elsewhere (shared chats never get it).
           !browserState().connected && !conv?.shared ? browserNotConnectedPrompt(accountHasExtension()) : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n");
+        const system = [
+          fixed,
+          settings.systemPrompt.trim(),
+          // This model's own instructions (Settings → Models).
+          settings.modelOptions[settings.model]?.systemPrompt?.trim() ?? "",
+          // Today's date, time zone and where the user is (lib/chat/context.ts).
+          localityBlock(locality),
           skillsPrompt(skillList),
           ranText,
           shared
@@ -763,11 +770,15 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
           codeHandoff: toolsOf(settings, conv, models).code,
           mediaTools: [...toolsOf(settings, conv, models, [], mediaKinds(models)).media],
           skillsTool: skillList.length > 0,
-          // read_output once a tool result in this chat was cut and saved (lib/tools/tool-output.ts).
-          outputTool: history.some((m) => m.codeRun?.outputId),
+          // read_output once a tool result in this chat was cut and saved (lib/tools/tool-output.ts); from the start for a model
+          // on this computer, which would have to read everything anew when it joined.
+          outputTool: runsHere(settings.model) || history.some((m) => m.codeRun?.outputId),
           // A model the catalog says can't call tools gets none; Auto search then searches before its reply (api/chat).
           noTools: !!opts.noTools || models.find((m) => m.id === settings.model)?.tools === false,
           maxTokens: Math.max(settings.maxTokens, visualTokens),
+          // The same tools in every round of a chat, whether or not the server may search before this one: a model can search
+          // again after its first tool, and one on this computer needn't read everything anew, as tools come first in its text.
+          webTools: (settings.webSearch || settings.autoSearch) && !settings.research && !(visualSkipsSearch(visual) && !settings.webSearch && !runsHere(settings.model)),
           ...(opts.noSearch || opts.noTools || (visualSkipsSearch(visual) && !settings.webSearch) ? { webSearch: false, autoSearch: false, research: false } : {}),
         };
         // The tools' own descriptions go with every request.
@@ -834,7 +845,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
         // Whatever is left over the window (long tool results in this turn, one huge message) is shortened, so it always fits.
         const room = messageBudget(settings.model, context, toolChars + searchTokens * 4, shrinks);
         const sent = fitMessages(payload, room) as typeof payload;
-        return { payload: sent, sendSettings, visual, chars: messageChars(sent) + toolChars };
+        return { payload: sent, fixed, sendSettings, visual, chars: messageChars(sent) + toolChars };
       };
       // Images for a model that can't see: one of our vision models describes each once, and the
       // description is kept on the message (lib/chat/image-describe.ts).
@@ -851,21 +862,26 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
           setServerError(e instanceof Error ? e.message : String(e));
         }
       }
-      let { payload, sendSettings, visual, chars } = await prepare(1);
+      const prepared = await prepare(1);
+      let { payload, sendSettings, visual, chars } = prepared;
       if (opts.readAhead) {
-        const { payload: messages, sendSettings: using } = { payload, sendSettings };
+        const { payload: messages, fixed: ours, sendSettings: using } = prepared;
         // A reply that started meanwhile reads it itself.
         if (!aborts.current.size)
-          readAhead(settings.model, JSON.stringify([messages[0], chatTools(using), using.think]), (onShare, signal) =>
-            streamChat(
-              messages,
-              { ...using, webSearch: false, autoSearch: false, research: false },
-              { onDelta: () => {}, onFinish: () => {}, onProgress: (p) => p.total > 0 && onShare(Math.min(1, p.done / p.total)) },
-              signal,
-              // The tools as the message will send them; one token, since the reading is what is wanted.
-              { tools: chatTools(using), max_tokens: 1 },
-            ),
-          );
+          readAhead(settings.model, JSON.stringify([messages[0], chatTools(using), using.think]), async (onShare, signal) => {
+            const read = (text: typeof messages, extra: object) =>
+              streamChat(
+                text,
+                { ...using, webSearch: false, autoSearch: false, research: false },
+                { onDelta: () => {}, onFinish: () => {}, onProgress: (p) => p.total > 0 && onShare(Math.min(1, p.done / p.total)) },
+                signal,
+                // The tools as the message will send them; one token, since the reading is what is wanted.
+                { tools: chatTools(using), max_tokens: 1, ...extra },
+              );
+            // The app's own words first, which the desktop app keeps on disk for the next time the model is loaded.
+            await read([{ role: "system", content: ours }, { role: "user", content: "Hi" }], { keep_read: true });
+            await read(messages, {});
+          });
         return { reply: "", history, aborted: false, toolCalls: [] };
       }
 

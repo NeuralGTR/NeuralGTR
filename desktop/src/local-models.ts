@@ -86,7 +86,6 @@ const core = createLocalCore({
   catalog: currentCatalog,
   working: (on) => setWorking("local-models", on),
 });
-core.sweepCache();
 const runner = core.runner;
 
 // ---- Importing Safetensors weights (local-convert.ts; docs/product/local-models.md#importing-safetensors-weights) ----
@@ -470,6 +469,8 @@ export async function installLocalModels(showWindow: () => void, feed: string | 
 
   void core.hardware();
   await runner.listen();
+  // Not while this file loads: the host has no data folder yet then.
+  core.sweepCache();
   // On from the first start, with a key of its own; whatever was saved since holds, also a file that can't be read now.
   if (!existsSync(apiFile()) && keychainAvailable()) await saveApiSettings({ ...settingsFrom(null), on: true, key: newApiKey() }).catch(() => undefined);
   await api.apply(await apiSettings());

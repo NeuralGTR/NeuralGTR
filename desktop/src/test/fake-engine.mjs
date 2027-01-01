@@ -1,8 +1,12 @@
 // Stands in for llama-server and MLX's server in local-runner.test.ts: answers /health once it has "loaded", and other
 // requests with what it was sent (the model, the path, its key), in two parts. `node fake-engine.mjs <port> [crash]`.
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 
-const [port, mode] = process.argv.slice(2);
+const [port, mode, kept] = process.argv.slice(2);
+/** What the first slot read last, and everything that was done, in order. */
+let slot = "";
+const did = [];
 if (mode === "crash") {
   console.error("unknown model architecture: 'future'");
   process.exit(1);
@@ -23,6 +27,23 @@ createServer(async (req, res) => {
     return json({ text: ` ${await form.get("file").text()} (${form.get("language") ?? "any"}, ${auth}) ` });
   }
   const asked = JSON.parse(Buffer.concat(parts).toString());
+  const action = /^\/slots\/0\?action=(save|restore)$/.exec(req.url)?.[1];
+  if (action) {
+    const file = `${kept}/${asked.filename}`;
+    did.push(action);
+    if (action === "save") {
+      await new Promise((r) => setTimeout(r, 50));
+      writeFileSync(file, slot);
+      writeFileSync(`${file}.more`, "");
+    } else if (!existsSync(file) || readFileSync(file, "utf8") === "damaged") return json({}, 400);
+    return json({});
+  }
+  if (req.url === "/did") return json(did);
+  if (kept && req.url === "/v1/chat/completions") {
+    did.push(`read ${asked.messages[0].content}${"keep_read" in asked ? " (marked)" : ""}`);
+    slot = JSON.stringify(asked.messages);
+    await new Promise((r) => setTimeout(r, 50));
+  }
   if (req.url === "/lora-adapters") return json({}, (adapters = asked)[0].scale > 2 ? 400 : 200);
   if (req.url === "/v1/audio/speech") return res.writeHead(200, { "content-type": "audio/wav" }).end(`RIFF${JSON.stringify({ ...asked, auth })}`);
   if (req.url === "/v1/systemone") {

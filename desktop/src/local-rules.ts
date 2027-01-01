@@ -87,7 +87,7 @@ const MAX_BATCH = 8192;
  * is the one job of a model that doesn't chat: embeddings and decisions read each input in one batch, and none of them
  * has text to write ahead.
  */
-export function llamaArgs(o: { model: string; port: number; alias: string; ctx: number; fast: boolean; mtp: boolean; draft: string | null; encoder?: string | null; adapter?: string | null; only?: LocalJob | null }): string[] {
+export function llamaArgs(o: { model: string; port: number; alias: string; ctx: number; fast: boolean; mtp: boolean; draft: string | null; encoder?: string | null; adapter?: string | null; only?: LocalJob | null; kept?: string }): string[] {
   const common = ["-m", o.model, "--host", "127.0.0.1", "--port", String(o.port), "--alias", o.alias, "-c", String(o.ctx)];
   const encoder = o.encoder ? ["--mmproj", o.encoder] : [];
   if (o.only === "embed") return [...common, "--embeddings", "-b", String(o.ctx), "-ub", String(o.ctx)];
@@ -102,6 +102,7 @@ export function llamaArgs(o: { model: string; port: number; alias: string; ctx: 
     ...(o.fast && predicts ? ["--spec-draft-n-max", "3"] : []),
     ...(o.fast && o.draft ? ["-md", o.draft] : []),
     ...encoder,
+    ...(o.kept ? ["--slot-save-path", o.kept] : []),
     // The option takes a list: quotes keep a comma in the path from splitting it.
     ...(o.adapter ? ["--lora", o.adapter.includes(",") ? `"${o.adapter}"` : o.adapter] : []),
   ];

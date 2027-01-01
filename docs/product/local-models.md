@@ -217,6 +217,8 @@ machine in `local-run-machine.ts`).
   change: a tool turned on, another project, new memories. Chat MCP servers start then, too, since their tools are part of
   it. The header says **Getting ready…** until that is done, and a message sent meanwhile waits for it. Nothing is saved in
   the chat. Code's instructions are the project's own, so a Code session's first message still reads them.
+- **The app's own instructions are read once**, and kept on disk for the next time the model loads
+  ([Instructions kept on disk](#instructions-kept-on-disk)).
 - **A loaded model stays ready.** macOS lets go of a model's GPU memory about three minutes after its last use, so the
   next message read it all in again; llama-server is told to keep it for as long as the model stays loaded
   (`GGML_METAL_RESIDENCY_KEEP_ALIVE_S`, `residentEnv` in `desktop/src/local-rules.ts`).
@@ -717,6 +719,28 @@ default) keeps it in files: 5, 10 or 20 GB at most, the entries used longest ago
   the server drops it for room or stops, and read back when a prompt starts the same way with at least 256 more tokens
   than memory has. The files are in `<userData>/mlx-conversations`. A damaged file is deleted and the prompt read again.
 - llama-server has nothing like it here: its prompts stay in memory only.
+
+### Instructions kept on disk
+
+Most of what a chat sends before the user's words is the app's own text, the same in every chat. Reading it takes a 9B
+model on an M4 about 23 seconds, taking it back from a file 0.3 (2027-01-02, Qwen3.5 9B with its image encoder: 30 seconds
+from starting the model to ready the first time, under 6 from then on). So llama-server saves what it read
+(`desktop/src/local-kept.ts`).
+
+- **What is in the file:** the app's instructions and the tools a chat offers, those of the user's MCP servers included.
+  Never the user's own instructions, memories, projects, skills, place, date or messages: `use-chat.ts` puts them after the app's text
+  (`fixed`), and they are read each time the model loads.
+- **How it works:** reading ahead asks for the app's text alone first, marked `keep_read`. The gateway takes the mark out,
+  has the engine read in its first slot, and asks it to save that slot (`--slot-save-path`) before any other request goes to
+  the engine, so nothing else can be in the file. The mark counts for nothing from the local API or for a custom model, whose own instructions would be in
+  it.
+- **When it is read again:** when the app's text, the tools, the model's file, the engine or how it runs changed. Each is part of
+  the file's name. A file the engine can't take back is deleted and the text read.
+- **Where:** `<userData>/model-instructions`, readable only by the user's account: one for each model, 100 to 300 MB for most. One that wasn't
+  used for a month goes when the app starts.
+- **A chat's tools stay the same** in every round (`webTools`), as they come first in what a model reads: a tool less after
+  the first call had it read everything again.
+- MLX has no such file: see above for what it can keep.
 
 ## The bundled llama-server
 

@@ -119,24 +119,29 @@ export function chatTools(
     screenTools?: boolean;
     /** Code is on this computer: continue_in_code (lib/agent/handoff.ts), use-chat leaves it out of private and shared chats. */
     codeHandoff?: boolean;
+    /** Whether the web tools are offered, when that isn't what the search settings of this request say (use-chat.ts). */
+    webTools?: boolean;
   },
 ): unknown[] {
   if (settings.noTools) return [];
-  const set = chatToolSet({
-    computer: settings.computerAccess,
-    browser: !!settings.browserTools,
-    webSearch: settings.webSearch,
-    autoSearch: settings.autoSearch,
-    research: settings.research,
-    memory: !!settings.memoryTools,
-    memoryRecall: settings.memoryRecall,
-    skills: !!settings.skillsTool,
-    mcp: settings.mcpTools,
-    media: settings.mediaTools,
-    privateOrShared: false,
-    seesScreen: !!settings.screenTools,
-    code: !!settings.codeHandoff,
-  });
+  const set = {
+    ...chatToolSet({
+      computer: settings.computerAccess,
+      browser: !!settings.browserTools,
+      webSearch: settings.webSearch,
+      autoSearch: settings.autoSearch,
+      research: settings.research,
+      memory: !!settings.memoryTools,
+      memoryRecall: settings.memoryRecall,
+      skills: !!settings.skillsTool,
+      mcp: settings.mcpTools,
+      media: settings.mediaTools,
+      privateOrShared: false,
+      seesScreen: !!settings.screenTools,
+      code: !!settings.codeHandoff,
+    }),
+    ...(settings.webTools === undefined ? {} : { web: settings.webTools }),
+  };
   const all = [...(settings.codeTool ? [RUN_PYTHON_TOOL] : []), ...chatToolSpecs(set), ...(settings.outputTool ? [READ_OUTPUT_TOOL] : [])];
   // Tools a team's managed policy turns off are never offered (docs/product/code.md#managed-policy).
   const policy = settings.managedPolicy;

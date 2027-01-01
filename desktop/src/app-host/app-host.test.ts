@@ -3,7 +3,7 @@
  */
 
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -79,6 +79,13 @@ beforeAll(async () => {
   const resources = path.join(base, "resources");
   mkdirSync(path.join(resources, "agent-host"), { recursive: true });
   writeFileSync(path.join(resources, "agent-host", "host.cjs"), "");
+  // Instructions that a model read long ago (local-kept.ts), and some it read lately.
+  const kept = path.join(data, "model-instructions");
+  mkdirSync(kept, { recursive: true });
+  for (const [name, days] of [["old", 40], ["new", 1]] as const) {
+    writeFileSync(path.join(kept, name), "");
+    utimesSync(path.join(kept, name), new Date(), new Date(Date.now() - days * 86_400_000));
+  }
   configure({ data, logs: path.join(data, "logs"), downloads: base, resources, version: "1.2.3", languages: ["en-US"], countFeed: null });
   const write = (line: string) => {
     expect(line).not.toContain("\n");
@@ -118,6 +125,10 @@ afterAll(() => {
 describe("calls", () => {
   it("answers every call a window may make", () => {
     expect([...CALLS].filter((c) => !answers(c))).toEqual([]);
+  });
+
+  it("has dropped what no model used for a month", () => {
+    expect(readdirSync(path.join(data, "model-instructions"))).toEqual(["new"]);
   });
 
   it("keeps the first version as seen, so that only an update shows what's new", async () => {

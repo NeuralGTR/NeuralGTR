@@ -145,6 +145,12 @@ describe("offersWebSearch", () => {
     expect(offersWebSearch(undefined)).toBe(false);
     expect(offersWebSearch(sent({}))).toBe(false);
   });
+  it("stays true after the chat's first tool, when the server doesn't search again: the tools are the same in every round", () => {
+    const more = { codeTool: true, computerAccess: false, mcpTools: [], research: false };
+    const first = chatTools({ ...more, webSearch: false, autoSearch: true, webTools: true });
+    expect(chatTools({ ...more, webSearch: false, autoSearch: false, webTools: true })).toEqual(first);
+    expect(offersWebSearch(chatTools({ ...more, webSearch: false, autoSearch: true, webTools: false }))).toBe(false);
+  });
   it("ignores malformed tool entries", () => {
     expect(offersWebSearch([null, 3, { function: null }, { function: { name: "web_search" } }])).toBe(true);
     expect(offersWebSearch("web_search")).toBe(false);
