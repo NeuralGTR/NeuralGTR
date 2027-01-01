@@ -114,6 +114,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         if: env.WINGET_TOKEN != ''
+      # wingetcreate sends the entry through the token's account's fork, and gives up when that is far behind (0.7.0, 0.7.1).
+      - name: Bring the fork of winget-pkgs up to date
+        if: env.WINGET_TOKEN != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.WINGET_TOKEN }}
+        run: gh repo sync "$(gh api user --jq .login)/winget-pkgs" --branch master
       - name: Submit the new version
         if: env.WINGET_TOKEN != ''
         shell: pwsh

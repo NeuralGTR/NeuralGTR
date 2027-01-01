@@ -99,7 +99,7 @@ without an account, and the app is free.
       ([desktop.md](../product/desktop.md#publishing-a-release)). Left for the owner:
   - [x] Make the Linux repositories' signing key, the Homebrew tap's deploy key and npm's trusted publishing (2026-12-09)
   - [x] Set the Mac signing secrets for CI (2026-12-10)
-  - [x] Submit the first winget version by hand (2026-12-10, waiting for winget's review)
+  - [x] Submit the first winget version by hand (2026-12-10; in winget since 0.7.1, 2027-01-01)
 - [x] **Version and updates in Settings** (2026-12-15): **Settings → About** shows the version, whether the desktop
       app is up to date, a download in progress, **Check now** and **Restart to update**; **Help → About NeuralGTR** on
       Windows and Linux opens it ([desktop.md](../product/desktop.md#updates))
