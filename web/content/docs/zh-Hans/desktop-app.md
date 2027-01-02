@@ -5,14 +5,14 @@ section: apps
 order: 10
 reviewed: 2026-12-29
 sources: docs/product/desktop-core.md
-translated: d817874046172f19
+translated: 07cba5d31e1c9bca
 ---
 
 NeuralGTR Desktop 是使用 NeuralGTR 的主要方式：整个工作区作为一个应用装在你的电脑上，外加浏览器做不到的那些功能。
 
 ## 获取方式
 
-从[下载页面](https://neuralgtr.com/download)下载。它可在 Intel、AMD 和 Arm 处理器上运行。在 Mac 上也可以用 Homebrew 安装：`brew install --cask neuralgtr/tap/neuralgtr`。
+从[下载页面](https://neuralgtr.com/download)下载。它可在 Intel、AMD 和 Arm 处理器上运行。在 Mac 上也可以用 Homebrew 安装：`brew install --cask neuralgtr/tap/neuralgtr`。在 Windows 上可以用 winget 安装：`winget install NeuralGTR.NeuralGTR`。
 
 | 系统 | 需要 | 文件 |
 | --- | --- | --- |

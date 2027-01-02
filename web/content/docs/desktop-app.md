@@ -11,7 +11,7 @@ NeuralGTR Desktop is the main way to use NeuralGTR: the whole workspace as an ap
 
 ## Availability
 
-Download it from the [download page](https://neuralgtr.com/download). It runs on Intel, AMD and Arm processors. On a Mac you can also install it with Homebrew: `brew install --cask neuralgtr/tap/neuralgtr`.
+Download it from the [download page](https://neuralgtr.com/download). It runs on Intel, AMD and Arm processors. On a Mac you can also install it with Homebrew: `brew install --cask neuralgtr/tap/neuralgtr`. On Windows, winget does the same: `winget install NeuralGTR.NeuralGTR`.
 
 | System | Needs | File |
 | --- | --- | --- |

@@ -5,14 +5,14 @@ section: apps
 order: 10
 reviewed: 2026-12-29
 sources: docs/product/desktop-core.md
-translated: d817874046172f19
+translated: 07cba5d31e1c9bca
 ---
 
 NeuralGTR Desktop は NeuralGTR を使ういちばんの方法です：ワークスペース全体をコンピューター上のアプリとして使え、さらにブラウザではできないことができます。
 
 ## 提供状況
 
-[ダウンロードページ](https://neuralgtr.com/download) から入手できます。Intel、AMD、Arm のプロセッサで動きます。Mac では Homebrew でもインストールできます：`brew install --cask neuralgtr/tap/neuralgtr`。
+[ダウンロードページ](https://neuralgtr.com/download) から入手できます。Intel、AMD、Arm のプロセッサで動きます。Mac では Homebrew でもインストールできます：`brew install --cask neuralgtr/tap/neuralgtr`。Windows では winget でもインストールできます：`winget install NeuralGTR.NeuralGTR`。
 
 | システム | 必要なもの | ファイル |
 | --- | --- | --- |

@@ -852,7 +852,7 @@
     "appleSilicon": "Apple silicon",
     "intel": "Intel",
     "macosSteps": "macOS 13.5 ou plus récent. Vous ne savez pas lequel choisir ? Menu Apple → À propos de ce Mac : une ligne Puce signifie Apple silicon, une ligne Processeur signifie Intel. Ouvrez le fichier et faites glisser NeuralGTR dans Applications, ou installez-le avec Homebrew : brew install --cask neuralgtr/tap/neuralgtr.",
-    "windowsSteps": "Windows 10 (version 1809) ou plus récent. Ouvrez le programme d’installation, puis lancez NeuralGTR une fois terminé.",
+    "windowsSteps": "Windows 10 (version 1809) ou plus récent. Installez-le avec winget : winget install NeuralGTR.NeuralGTR. Ou téléchargez le programme d’installation, ouvrez-le, puis lancez NeuralGTR une fois terminé.",
     "windowsUnsigned": "Ce programme d’installation n’est pas encore signé, Windows peut donc vous avertir : choisissez Informations complémentaires, puis Exécuter quand même.",
     "sha256Of": "SHA-256 de {file} :",
     "linuxSteps": "Pour Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent. Sur Arm : Ubuntu 24.04, Debian 13, Fedora 40 ou plus récent. Ouvrez le .deb ou le .rpm avec votre logithèque, ou autorisez l’AppImage à s’exécuter comme un programme.",

@@ -5,14 +5,14 @@ section: apps
 order: 10
 reviewed: 2026-12-29
 sources: docs/product/desktop-core.md
-translated: d817874046172f19
+translated: 07cba5d31e1c9bca
 ---
 
 NeuralGTR Desktop es la forma principal de usar NeuralGTR: todo el espacio de trabajo como una app en tu equipo, más lo que un navegador no puede hacer.
 
 ## Disponibilidad
 
-Descárgala desde la [página de descarga](https://neuralgtr.com/download). Funciona en procesadores Intel, AMD y Arm. En un Mac también puedes instalarla con Homebrew: `brew install --cask neuralgtr/tap/neuralgtr`.
+Descárgala desde la [página de descarga](https://neuralgtr.com/download). Funciona en procesadores Intel, AMD y Arm. En un Mac también puedes instalarla con Homebrew: `brew install --cask neuralgtr/tap/neuralgtr`. En Windows puedes hacerlo con winget: `winget install NeuralGTR.NeuralGTR`.
 
 | Sistema | Necesita | Archivo |
 | --- | --- | --- |

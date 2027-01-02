@@ -852,7 +852,7 @@
     "appleSilicon": "Apple 芯片",
     "intel": "Intel",
     "macosSteps": "需要 macOS 13.5 或更高版本。不确定是哪种？打开 Apple 菜单 → 关于本机：显示“芯片”表示 Apple 芯片，显示“处理器”表示 Intel。打开文件，把 NeuralGTR 拖到“应用程序”中，或用 Homebrew 安装：brew install --cask neuralgtr/tap/neuralgtr。",
-    "windowsSteps": "需要 Windows 10（版本 1809）或更高版本。打开安装程序，完成后启动 NeuralGTR。",
+    "windowsSteps": "需要 Windows 10（版本 1809）或更高版本。用 winget 安装：winget install NeuralGTR.NeuralGTR。或者下载并打开安装程序，完成后启动 NeuralGTR。",
     "windowsUnsigned": "此安装程序尚未签名，因此 Windows 可能会发出警告：请选择“更多信息”，然后选择“仍要运行”。",
     "sha256Of": "{file} 的 SHA-256：",
     "linuxSteps": "适用于 Ubuntu 22.04、Debian 12、Fedora 36 或更高版本。Arm 上需要 Ubuntu 24.04、Debian 13、Fedora 40 或更高版本。用软件中心打开 .deb 或 .rpm，或允许 AppImage 作为程序运行。",

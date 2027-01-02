@@ -852,7 +852,7 @@
     "appleSilicon": "Apple シリコン",
     "intel": "Intel",
     "macosSteps": "macOS 13.5 以降。どちらかわからない場合は、Apple メニュー →「この Mac について」を開きます：「チップ」の行があれば Apple シリコン、「プロセッサ」の行があれば Intel です。ファイルを開いて NeuralGTR を「アプリケーション」にドラッグするか、Homebrew でインストールします：brew install --cask neuralgtr/tap/neuralgtr。",
-    "windowsSteps": "Windows 10（バージョン 1809）以降。インストーラーを開き、完了したら NeuralGTR を起動してください。",
+    "windowsSteps": "Windows 10（バージョン 1809）以降。winget でインストールできます：winget install NeuralGTR.NeuralGTR。または、インストーラーをダウンロードして開き、完了したら NeuralGTR を起動してください。",
     "windowsUnsigned": "このインストーラーはまだ署名されていないため、Windows が警告することがあります。「詳細情報」を選び、「実行」を選んでください。",
     "sha256Of": "{file} の SHA-256：",
     "linuxSteps": "Ubuntu 22.04、Debian 12、Fedora 36 以降向けです。Arm では Ubuntu 24.04、Debian 13、Fedora 40 以降が必要です。.deb または .rpm をソフトウェアセンターで開くか、AppImage をプログラムとして実行できるよう許可してください。",
